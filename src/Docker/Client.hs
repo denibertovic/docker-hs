@@ -5,7 +5,7 @@
 Module      : Docker.Client
 Copyright   : (c) Deni Bertovic, 2014
 License     : BSD3
-Maintainer  : deni@denibertovic.com
+Maintainer  : Toru Ikeda
 Stability   : experimental
 Portability : POSIX
 

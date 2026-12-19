@@ -16,15 +16,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-      - uses: haskell/actions/setup@v1
+      - uses: haskell-actions/setup@v2
         id: install-haskell
         with:
           enable-stack: true
           stack-version: "latest"
           stack-no-global: true
-          stack-setup-ghc: true
 
       - name: Build and test with nightly snapshot
         run: |
