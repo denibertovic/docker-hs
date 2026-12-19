@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.1.0.0 (unreleased)
+
+First release as `docker-engine`, forked from `docker` 0.7.0.1.
+
+- Rename the package to `docker-engine`; the modules keep their `Docker.Client` names.
+- Build with GHC 9.10 (Stackage LTS 24): mtl 2.3 and text 2.1 imports, and
+  `crypton-x509*` in place of the unmaintained `x509*` packages.
+- Speak Docker Engine API `v1.44` by default instead of `v1.24`, which Docker 29 rejects.
+- Make the fields that API 1.44 removed optional: `imageVirtualSize`, and the
+  top-level `NetworkSettings` address fields (now under `networkSettingsNetworks`).
+- Integration tests follow a `unix://` `DOCKER_HOST`, and their test image runs on arm64.
+- PVP version bounds on every dependency, and drop the unused ones
+  (conduit-combinators, containers, monad-control, resourcet, temporary, transformers-base).
+
 ## 0.6.0.6 (2021-11-07)
 
 - Bump http-client version.

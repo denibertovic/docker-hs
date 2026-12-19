@@ -1,18 +1,26 @@
-# An API client for docker written in Haskell
+# docker-engine
+
+A Haskell client for the Docker Engine API, over the unix socket or TCP.
+
+This is a maintained fork of [docker-hs](https://github.com/denibertovic/docker-hs)
+(the `docker` package on Hackage), which has had no release since 2022. It
+builds with current GHC (9.10) and talks to current Docker (29), which no
+longer accepts the API versions the original package spoke. The aim is to hand
+these changes back as the `docker` package once its maintenance can be taken
+over.
 
 ## Current state
 
-Supported Docker Engine Api version: `v1.24` and onwards.
-
-Anything upward of that should work since Docker versions their API.
-Older docker version and engine api versions are not supported at the moment.
+The client speaks Docker Engine API `v1.44` by default (set `apiVer` in
+`DockerClientOpts` to change it). Docker 29 rejects anything older than its
+minimum API version, which is 1.44 by default.
 
 ## Documentation
 
 The API-documentation is available at
-[Hackage](https://hackage.haskell.org/package/docker). There are also some
+[Hackage](https://hackage.haskell.org/package/docker-engine). There are also some
 usage-examples in the main library source file,
-[`Client.hs`](https://hackage.haskell.org/package/docker/docs/Docker-Client.html).
+[`Client.hs`](src/Docker/Client.hs).
 
 ## Contributing
 
@@ -31,8 +39,8 @@ to see the available commands (for building, running the tests and releasing).
 Tests are located in the `tests` directory and can be run with `make test`. This
 only runs the unit tests.
 
-To run integration tests, you need Docker installed and listening on Port `2375`
-of `localhost` (docker only listens to a Unix socket by default, see the [Docker
-documentation](https://docs.docker.com/engine/reference/commandline/dockerd/#daemon-socket-option)
-for details). Set the environment variable `RUN_INTEGRATION_TESTS`, i.e.
-`RUN_INTEGRATION_TESTS=1 make test`.
+To run integration tests, you need a running Docker. They use the socket a
+`unix://` `DOCKER_HOST` names, else `/var/run/docker.sock`. Set the environment
+variable `RUN_INTEGRATION_TESTS`, i.e. `RUN_INTEGRATION_TESTS=1 make test`. They
+build a `docker-hs/test` image and create and remove their own containers and
+networks.

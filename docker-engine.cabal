@@ -1,0 +1,84 @@
+cabal-version:       3.0
+name:                docker-engine
+version:             0.1.0.0
+synopsis:            A Docker Engine API client over the unix socket
+description:         A client for the Docker Engine API, a maintained fork of the docker package (docker-hs).
+homepage:            https://github.com/Ikepeeee/docker-engine
+bug-reports:         https://github.com/Ikepeeee/docker-engine/issues
+license:             BSD-3-Clause
+license-file:        LICENSE
+author:              Deni Bertovic <deni@denibertovic.com>, James Parker <jp@jamesparker.me>, Toru Ikeda
+maintainer:          Toru Ikeda
+copyright:           (c) 2014 Deni Bertovic, (c) 2026 Toru Ikeda
+category:            Network
+build-type:          Simple
+extra-doc-files:     README.md, CHANGELOG.md
+stability:           experimental
+tested-with:         GHC == 9.10.3
+
+library
+  default-extensions:  DeriveGeneric, OverloadedStrings, ScopedTypeVariables, ExplicitForAll, MultiParamTypeClasses, FlexibleContexts, GeneralizedNewtypeDeriving, RankNTypes, DeriveFunctor, FlexibleInstances, CPP
+  hs-source-dirs:      src
+  exposed-modules:     Docker.Client, Docker.Client.Api, Docker.Client.Types, Docker.Client.Internal, Docker.Client.Http, Docker.Client.Utils
+  build-depends:       base >= 4.20 && < 5
+                     , aeson ^>= 2.2.5
+                     , blaze-builder ^>= 0.4.4
+                     , bytestring ^>= 0.12.2
+                     , conduit ^>= 1.3.6
+                     , conduit-extra ^>= 1.3.8
+                     , crypton-x509 ^>= 1.7.7
+                     , crypton-x509-store ^>= 1.6.14
+                     , crypton-x509-system ^>= 1.6.8
+                     , data-default-class ^>= 0.2.0
+                     , directory ^>= 1.3.8
+                     , exceptions ^>= 0.10.9
+                     , filemanip ^>= 0.3.6
+                     , filepath ^>= 1.5.4
+                     , http-client ^>= 0.7.19
+                     , http-conduit ^>= 2.3.9
+                     , http-types ^>= 0.12.6
+                     , mtl ^>= 2.3.1
+                     , network ^>= 3.2.9
+                     , scientific ^>= 0.3.8
+                     , tar ^>= 0.6.4
+                     , text ^>= 2.1.3
+                     , time ^>= 1.12.2
+                     , tls ^>= 2.1.8
+                     , transformers ^>= 0.6.1
+                     , unliftio-core ^>= 0.2.1
+                     , unordered-containers ^>= 0.2.20
+                     , uuid ^>= 1.3.16
+                     , vector ^>= 0.13.2
+                     , zlib ^>= 0.7.1
+  default-language:    Haskell2010
+  ghc-options:         -Wall -fno-warn-name-shadowing
+
+test-suite docker-engine-tests
+    build-depends:       base >= 4.20 && < 5
+                       , docker-engine
+                       , aeson ^>= 2.2.5
+                       , bytestring ^>= 0.12.2
+                       , containers ^>= 0.7
+                       , directory ^>= 1.3.8
+                       , http-client ^>= 0.7.19
+                       , http-client-tls ^>= 0.3.6
+                       , http-types ^>= 0.12.6
+                       , lens ^>= 5.3.6
+                       , lens-aeson ^>= 1.2.3
+                       , process ^>= 1.6.26
+                       , QuickCheck ^>= 2.15.0
+                       , tasty ^>= 1.5.4
+                       , tasty-hunit ^>= 0.10.2
+                       , tasty-quickcheck ^>= 0.11.1
+                       , text ^>= 2.1.3
+                       , transformers ^>= 0.6.1
+                       , unordered-containers ^>= 0.2.20
+                       , vector ^>= 0.13.2
+    type:                exitcode-stdio-1.0
+    main-is:             tests.hs
+    hs-source-dirs:      tests
+    default-language:    Haskell2010
+
+source-repository head
+  type:     git
+  location: https://github.com/Ikepeeee/docker-engine

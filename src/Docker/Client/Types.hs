@@ -329,7 +329,7 @@ data DockerClientOpts = DockerClientOpts {
 -- | Default "DockerClientOpts" used for talking to the docker engine.
 defaultClientOpts :: DockerClientOpts
 defaultClientOpts = DockerClientOpts {
-                  apiVer = "v1.24"
+                  apiVer = "v1.44"
                 , baseUrl = "http://127.0.0.1:2375"
                 }
 
@@ -476,46 +476,46 @@ instance {-# OVERLAPPING #-} FromJSON [Network] where
 
 -- | Data type reprsenting the various network settings a container can have.
 data NetworkSettings = NetworkSettings {
-                       networkSettingsBridge                 :: Text
+                       networkSettingsBridge                 :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
                      , networkSettingsSandboxId              :: Text
-                     , networkSettingsHairpinMode            :: Bool
-                     , networkSettingsLinkLocalIPv6Address   :: Text
-                     , networkSettingsLinkLocalIPv6PrefixLen :: Int
+                     , networkSettingsHairpinMode            :: Maybe Bool -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsLinkLocalIPv6Address   :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsLinkLocalIPv6PrefixLen :: Maybe Int -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
                      , networkSettingsPorts                  :: [PortBinding]
                      , networkSettingsSandboxKey             :: Text
                      , networkSettingsSecondaryIPAddresses   :: Maybe [Text] -- TODO: 1.24 spec is unclear
                      , networkSettingsSecondaryIPv6Addresses :: Maybe [Text] -- TODO: 1.24 spec is unclear
-                     , networkSettingsEndpointID             :: Text
-                     , networkSettingsGateway                :: Text
-                     , networkSettingsGlobalIPv6Address      :: Text
-                     , networkSettingsGlobalIPv6PrefixLen    :: Int
-                     , networkSettingsIpAddress              :: Text
-                     , networkSettingsIpPrefixLen            :: Int
-                     , networkSettingsIpv6Gateway            :: Text
-                     , networkSettingsMacAddress             :: Text
+                     , networkSettingsEndpointID             :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsGateway                :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsGlobalIPv6Address      :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsGlobalIPv6PrefixLen    :: Maybe Int -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsIpAddress              :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsIpPrefixLen            :: Maybe Int -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsIpv6Gateway            :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
+                     , networkSettingsMacAddress             :: Maybe Text -- ^ Removed in API 1.44; see 'networkSettingsNetworks'.
                      , networkSettingsNetworks               :: [Network]
                      }
                      deriving (Eq, Show)
 
 instance FromJSON NetworkSettings where
     parseJSON (JSON.Object o) = do
-        bridge <- o .: "Bridge"
+        bridge <- o .:? "Bridge"
         sandbox <- o .: "SandboxID"
-        hairpin <- o .: "HairpinMode"
-        localIP6 <- o .: "LinkLocalIPv6Address"
-        localIP6Len <- o .: "LinkLocalIPv6PrefixLen"
+        hairpin <- o .:? "HairpinMode"
+        localIP6 <- o .:? "LinkLocalIPv6Address"
+        localIP6Len <- o .:? "LinkLocalIPv6PrefixLen"
         ports <- o .: "Ports" -- .!= []
         sandboxKey <- o .: "SandboxKey"
-        secondaryIP <- o .: "SecondaryIPAddresses"
-        secondayIP6 <- o .: "SecondaryIPv6Addresses"
-        endpointID <- o .: "EndpointID"
-        gateway <- o .: "Gateway"
-        globalIP6 <- o .: "GlobalIPv6Address"
-        globalIP6Len <- o .: "GlobalIPv6PrefixLen"
-        ip <- o .: "IPAddress"
-        ipLen <- o .: "IPPrefixLen"
-        ip6Gateway <- o .: "IPv6Gateway"
-        mac <- o .: "MacAddress"
+        secondaryIP <- o .:? "SecondaryIPAddresses"
+        secondayIP6 <- o .:? "SecondaryIPv6Addresses"
+        endpointID <- o .:? "EndpointID"
+        gateway <- o .:? "Gateway"
+        globalIP6 <- o .:? "GlobalIPv6Address"
+        globalIP6Len <- o .:? "GlobalIPv6PrefixLen"
+        ip <- o .:? "IPAddress"
+        ipLen <- o .:? "IPPrefixLen"
+        ip6Gateway <- o .:? "IPv6Gateway"
+        mac <- o .:? "MacAddress"
         networks <- o .: "Networks"
         return $ NetworkSettings bridge sandbox hairpin localIP6 localIP6Len ports sandboxKey secondaryIP secondayIP6 endpointID gateway globalIP6 globalIP6Len ip ipLen ip6Gateway mac networks
     parseJSON _ = fail "NetworkSettings is not an object."
@@ -606,7 +606,7 @@ data Image = DockerImage {
     , imageRepoTags    :: [Tag]
     , imageRepoDigests :: [Digest]
     , imageSize        :: Integer
-    , imageVirtualSize :: Integer
+    , imageVirtualSize :: Maybe Integer -- ^ Removed in API 1.44; use 'imageSize'.
     , imageLabels      :: [Label]
     } deriving (Show, Eq, Generic)
 
@@ -624,7 +624,7 @@ instance FromJSON Image where
         imageRepoTags <- o .:? "RepoTags" .!= []
         imageRepoDigests <- o .:? "RepoDigests" .!= []
         imageSize <- o .: "Size"
-        imageVirtualSize <- o .: "VirtualSize"
+        imageVirtualSize <- o .:? "VirtualSize"
         imageLabels <- o .:? "Labels" .!= []
         return $ DockerImage imageId imageCreated imageParentId imageRepoTags imageRepoDigests imageSize imageVirtualSize imageLabels
     parseJSON _ = fail "Failed to parse DockerImage."

@@ -34,7 +34,6 @@ import           Data.Maybe                (fromJust, isJust, isNothing, listToM
 import           Data.Monoid
 import           Data.Text                 (Text, unpack)
 import qualified Data.Vector               as V
-import           Network.Connection        (TLSSettings (..))
 import           Network.HTTP.Client       (newManager)
 import           Network.HTTP.Client.TLS
 import           Network.HTTP.Types.Status
@@ -65,8 +64,17 @@ runDocker f
           -- let settings = mkManagerSettings (TLSSettings params) Nothing
           -- mgr <- newManager settings
  = do
-  h <- unixHttpHandler "/var/run/docker.sock"
+  socket <- dockerSocket
+  h <- unixHttpHandler socket
   runDockerT (defaultClientOpts, h) f
+
+-- | The socket named by a unix:// DOCKER_HOST, else the default one.
+dockerSocket :: IO FilePath
+dockerSocket = do
+  host <- lookupEnv "DOCKER_HOST"
+  pure $ case host of
+    Just ('u':'n':'i':'x':':':'/':'/':path) -> path
+    _ -> "/var/run/docker.sock"
 
 testDockerVersion :: IO ()
 testDockerVersion =
@@ -152,7 +160,7 @@ testRunAndReadLogHelper networkingConfig =
 testCreateRemoveNetwork :: IO ()
 testCreateRemoveNetwork = do
   runDocker $ do
-    createStatus <- createNetwork $ defaultCreateNetworkOpts "test-network"
+    createStatus <- createNetwork $ defaultCreateNetworkOpts "test-network-create"
     lift $ assertBool ("creating a network, unexpected status: " ++ show createStatus) $ isRight createStatus
     nid <- fromRight createStatus
     removeStatus <- removeNetwork nid

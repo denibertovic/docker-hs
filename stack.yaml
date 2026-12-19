@@ -1,1 +1,4 @@
-stack-8.6.4.yaml
+snapshot: lts-24.58
+packages:
+- '.'
+extra-deps: []

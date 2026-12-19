@@ -2,9 +2,9 @@
 
 .DEFAULT_GOAL = help
 
-PROJECT_NAME ?= $(shell grep "^name" docker.cabal | cut -d " " -f17)
-VERSION ?= $(shell grep "^version:" docker.cabal | cut -d " " -f14)
-RESOLVER ?= $(shell grep "^resolver:" stack.yaml | cut -d " " -f2)
+PROJECT_NAME ?= $(shell grep "^name" docker-engine.cabal | cut -d " " -f17)
+VERSION ?= $(shell grep "^version:" docker-engine.cabal | cut -d " " -f14)
+RESOLVER ?= $(shell grep "^snapshot:" stack.yaml | cut -d " " -f2)
 GHC_VERSION ?= $(shell stack ghc -- --version | cut -d " " -f8)
 ARCH=$(shell uname -m)
 

@@ -10,9 +10,9 @@
 
 set -e
 
-VERSION=`grep "^version:" docker.cabal | cut -d " " -f14`
-BUILDDIR=dist-newstyle/build/docker-$VERSION
-DOCSDIRNAME=docker-$VERSION-docs
+VERSION=`grep "^version:" docker-engine.cabal | cut -d " " -f14`
+BUILDDIR=dist-newstyle/build/docker-engine-$VERSION
+DOCSDIRNAME=docker-engine-$VERSION-docs
 
 cabal act-as-setup -- haddock --builddir=$BUILDDIR --for-hackage --hyperlink-sources
 cd $BUILDDIR/doc/html && tar --format=ustar -zcvf $DOCSDIRNAME.tar.gz $DOCSDIRNAME

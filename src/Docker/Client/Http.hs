@@ -37,8 +37,10 @@ import           System.X509                  (getSystemCertificateStore)
 
 import           Control.Monad.Catch          (try)
 import           Control.Monad.Except
+import           Control.Monad.IO.Class       (MonadIO (..))
+import           Control.Monad.Trans.Class    (MonadTrans (..))
 import           Control.Monad.Reader.Class
-import           Data.Text                    as T
+import           Data.Text                    as T hiding (show)
 import           Data.Typeable                (Typeable)
 import qualified Network.HTTP.Types           as HTTP
 import qualified Network.Socket               as S
