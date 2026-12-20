@@ -15,6 +15,24 @@ The client speaks Docker Engine API `v1.44` by default (set `apiVer` in
 `DockerClientOpts` to change it). Docker 29 rejects anything older than its
 minimum API version, which is 1.44 by default.
 
+## Types
+
+`Docker.Engine.Types` has every type of the Engine API v1.44, generated from
+Docker's Swagger definition in [`spec/`](spec). A record's fields are prefixed
+with its name (`containerSummaryId`); a field the definition does not require
+is a `Maybe`, and `mkContainerCreateRequest` and the like give a record with
+only its required fields set, to fill in with record update syntax:
+
+```haskell
+mkContainerCreateRequest
+  { containerCreateRequestImage = Just "alpine:3"
+  , containerCreateRequestCmd = Just ["echo", "hello"]
+  }
+```
+
+A string enum has an `...Other Text` constructor for values a newer daemon
+sends. Run `make generate` after changing the spec or the generator.
+
 ## Documentation
 
 The API-documentation is available at

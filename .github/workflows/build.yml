@@ -24,7 +24,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ steps.install-haskell.outputs.stack-root }}
-          key: ${{ runner.os }}-stack-${{ hashFiles('stack.yaml', 'docker-engine.cabal') }}
+          key: ${{ runner.os }}-stack-${{ hashFiles('stack.yaml', '**/*.cabal') }}
           restore-keys: |
             ${{ runner.os }}-stack-
 
@@ -33,6 +33,11 @@ jobs:
 
       - name: Build
         run: stack --no-terminal build --fast --test --no-run-tests
+
+      - name: Generated types match the spec
+        run: |
+          stack --no-terminal exec docker-engine-codegen -- spec/v1.44.yaml src/Docker/Engine/Types.hs
+          git diff --exit-code src/Docker/Engine/Types.hs
 
       - name: Test
         run: RUN_INTEGRATION_TESTS=1 stack --no-terminal test --fast
