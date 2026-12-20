@@ -14,10 +14,10 @@ build:
 
 SPEC ?= spec/v1.44.yaml
 
-## Regenerate src/Docker/Engine/Types.hs from the spec
+## Regenerate src/Docker/Engine/{Types,Operations}.hs from the spec
 generate:
 	@stack build docker-engine-codegen
-	@stack exec docker-engine-codegen -- $(SPEC) src/Docker/Engine/Types.hs
+	@stack exec docker-engine-codegen -- $(SPEC) src/Docker/Engine
 
 ## Run repl
 repl:

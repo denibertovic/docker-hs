@@ -36,8 +36,8 @@ jobs:
 
       - name: Generated types match the spec
         run: |
-          stack --no-terminal exec docker-engine-codegen -- spec/v1.44.yaml src/Docker/Engine/Types.hs
-          git diff --exit-code src/Docker/Engine/Types.hs
+          stack --no-terminal exec docker-engine-codegen -- spec/v1.44.yaml src/Docker/Engine
+          git diff --exit-code src/Docker/Engine/Types.hs src/Docker/Engine/Operations.hs
 
       - name: Test
         run: RUN_INTEGRATION_TESTS=1 stack --no-terminal test --fast
