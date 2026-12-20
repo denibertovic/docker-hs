@@ -42,6 +42,7 @@ import           System.Environment        (lookupEnv)
 import           System.Process            (system)
 
 import           Docker.Client
+import           EngineTypes               (engineTypeTests, socketManager)
 
 #if MIN_VERSION_lens_aeson(1,2,0)
 emptyMap :: KM.KeyMap v
@@ -339,4 +340,4 @@ main = do
     Nothing -> defaultMain $ testGroup "Tests" [jsonTests]
     Just _ -> do
       setup
-      defaultMain $ testGroup "Tests" [jsonTests, integrationTests]
+      defaultMain $ testGroup "Tests" [jsonTests, integrationTests, engineTypeTests (dockerSocket >>= socketManager)]

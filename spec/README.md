@@ -1,0 +1,19 @@
+# The Docker Engine API spec
+
+`v1.44.yaml` is the Swagger 2.0 definition of the Docker Engine API v1.44,
+as published at <https://docs.docker.com/reference/api/engine/version/v1.44.yaml>.
+It is part of the [Moby project](https://github.com/moby/moby) and is
+distributed under the Apache License 2.0 ([LICENSE](LICENSE)).
+
+One change was made to it: the example swarm unlock key in two response
+examples is replaced with `SWMKEY-1-EXAMPLE`, since GitHub's push protection
+takes it for a secret. Examples do not affect the generated code. The file as
+published has SHA-256
+`97340315af1e1a957cd8e163e887cba11aaaf9d58bc6705d9da180ad76e5569f`.
+
+`src/Docker/Engine/Types.hs` is generated from it by
+[`codegen`](../codegen): run `make generate` after changing either. CI fails
+when the committed module differs from what the generator makes.
+
+To move to another API version, add its spec here, point `SPEC` in the
+Makefile at it, regenerate, and change the default `apiVer`.

@@ -4,6 +4,11 @@
 
 First release as `docker-engine`, forked from `docker` 0.7.0.1.
 
+- New `Docker.Engine.Types`: every type of the Engine API v1.44, generated
+  from its Swagger definition (`spec/`) by `codegen`, with `FromJSON` and
+  `ToJSON` instances and a `mk` function for each record. The hand-written
+  `Docker.Client.*` API is unchanged for now.
+
 - Rename the package to `docker-engine`; the modules keep their `Docker.Client` names.
 - Build with GHC 9.10 (Stackage LTS 24): mtl 2.3 and text 2.1 imports, and
   `crypton-x509*` in place of the unmaintained `x509*` packages.

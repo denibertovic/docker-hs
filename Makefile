@@ -1,4 +1,4 @@
-.PHONY: build repl test release help
+.PHONY: build generate repl test release help
 
 .DEFAULT_GOAL = help
 
@@ -12,6 +12,13 @@ ARCH=$(shell uname -m)
 build:
 	@stack build
 
+SPEC ?= spec/v1.44.yaml
+
+## Regenerate src/Docker/Engine/Types.hs from the spec
+generate:
+	@stack build docker-engine-codegen
+	@stack exec docker-engine-codegen -- $(SPEC) src/Docker/Engine/Types.hs
+
 ## Run repl
 repl:
 	@stack repl
@@ -23,7 +30,7 @@ test:
 ## Cut new release
 release:
 	@stack build --haddock
-	@stack sdist
+	@stack sdist .
 	@echo "\n\nDone. Now run: \n\nstack upload <path_to_tarball>\n"
 	@echo "\nAnd: \n\ngit tag ${VERSION} && git push --tags\n"
 
