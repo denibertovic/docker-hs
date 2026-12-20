@@ -43,6 +43,7 @@ import           System.Process            (system)
 
 import           Docker.Client
 import           Engine                    (engineTests)
+import           Offline                   (offlineTests)
 import qualified Docker.Engine             as Engine
 
 #if MIN_VERSION_lens_aeson(1,2,0)
@@ -338,7 +339,7 @@ main :: IO ()
 main = do
   stackage  <- lookupEnv "RUN_INTEGRATION_TESTS"
   case  stackage of
-    Nothing -> defaultMain $ testGroup "Tests" [jsonTests]
+    Nothing -> defaultMain $ testGroup "Tests" [jsonTests, offlineTests]
     Just _ -> do
       setup
-      defaultMain $ testGroup "Tests" [jsonTests, integrationTests, engineTests (dockerSocket >>= Engine.unixClient)]
+      defaultMain $ testGroup "Tests" [jsonTests, offlineTests, integrationTests, engineTests (dockerSocket >>= Engine.unixClient)]

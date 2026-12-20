@@ -9,7 +9,11 @@ First release as `docker-engine`, forked from `docker` 0.7.0.1.
   definition (`spec/`) by `codegen`; a client over a unix socket or HTTP
   that throws `DockerError` (`Docker.Engine.Client`); and readers of
   multiplexed output and JSON progress lines (`Docker.Engine.Stream`). The
-  hand-written `Docker.Client.*` API is unchanged.
+  hand-written `Docker.Client.*` API is unchanged. Every failure of it is a
+  `DockerError`; the request machinery is in `Docker.Engine.Internal`, which
+  is not part of the stable API.
+- The package is licensed `BSD-3-Clause AND Apache-2.0`, for the spec's
+  documentation in the generated modules; Moby's `NOTICE` is included.
 
 - Rename the package to `docker-engine`; the modules keep their `Docker.Client` names.
 - Build with GHC 9.10 (Stackage LTS 24): mtl 2.3 and text 2.1 imports, and

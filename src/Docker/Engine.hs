@@ -29,6 +29,7 @@ module Docker.Engine
   , module Docker.Engine.Stream
   , module Docker.Engine.Types
   , responseBody
+  , ResponseHeaders
   ) where
 
 import           Docker.Engine.Client
@@ -36,3 +37,4 @@ import           Docker.Engine.Operations
 import           Docker.Engine.Stream
 import           Docker.Engine.Types
 import           Network.HTTP.Client      (responseBody)
+import           Network.HTTP.Types       (ResponseHeaders)

@@ -22,7 +22,9 @@ engineTests getClient =
     "Docker.Engine against the daemon"
     [ testCase "ping" $ do
         c <- getClient
-        systemPing c >>= (@?= "OK")
+        (body, headers) <- systemPing c
+        body @?= "OK"
+        assertBool ("an Api-Version header in " ++ show headers) (lookup "Api-Version" headers /= Nothing)
     , testCase "version and info" $ do
         c <- getClient
         v <- systemVersion c
@@ -65,6 +67,16 @@ engineTests getClient =
           info <- containerInspect c cid mkContainerInspectParams
           let config = containerInspectResponseConfig info
           (config >>= containerConfigLabels >>= Map.lookup "test") @?= Just "docker-engine"
+    , testCase "a running container without changes has an empty list of them" $ do
+        c <- getClient
+        withContainerRunning c ["sleep", "30"] $ \cid -> do
+          -- The daemon answers null, not [].
+          containerChanges c cid >>= (@?= [])
+    , testCase "the stat of a path in a container is in a header" $ do
+        c <- getClient
+        withContainer c $ \cid -> do
+          headers <- containerArchiveInfo c cid (mkContainerArchiveInfoParams "/etc/hostname")
+          assertBool ("a path stat in " ++ show headers) (lookup "X-Docker-Container-Path-Stat" headers /= Nothing)
     , testCase "filter containers by label" $ do
         c <- getClient
         withContainer c $ \cid -> do
@@ -107,11 +119,22 @@ engineTests getClient =
 -- | Create a container of the test image, which echoes $TEST, labelled,
 -- and remove it afterwards.
 withContainer :: Client -> (T.Text -> IO a) -> IO a
-withContainer c = bracket create remove
+withContainer c = withContainerOf c Nothing
+
+-- | Create a container of the test image running a command, start it, and
+-- remove it afterwards.
+withContainerRunning :: Client -> [T.Text] -> (T.Text -> IO a) -> IO a
+withContainerRunning c cmd k = withContainerOf c (Just cmd) $ \cid -> do
+  containerStart c cid mkContainerStartParams
+  k cid
+
+withContainerOf :: Client -> Maybe [T.Text] -> (T.Text -> IO a) -> IO a
+withContainerOf c cmd = bracket create remove
   where
     create = containerCreateResponseId <$> containerCreate c
       mkContainerCreateRequest
         { containerCreateRequestImage = Just "docker-hs/test:latest"
+        , containerCreateRequestCmd = cmd
         , containerCreateRequestEnv = Just ["TEST=123"]
         , containerCreateRequestLabels = Just (Map.fromList [("test", "docker-engine")])
         }

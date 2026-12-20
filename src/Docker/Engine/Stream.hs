@@ -36,25 +36,35 @@ import           Network.HTTP.Client   (BodyReader, brConsume, brRead)
 
 import           Docker.Engine.Client  (DockerError (..))
 
--- | Where a frame of multiplexed output was written.
-data StdStream = Stdin | Stdout | Stderr
+-- | Where a frame of multiplexed output was written. 'Systemerr' carries
+-- the daemon's own error, as of a failed exec.
+data StdStream = Stdin | Stdout | Stderr | Systemerr
   deriving (Eq, Show)
 
 -- | A reader of the frames of multiplexed output, one per call, Nothing at
 -- the end. A frame is an 8-byte header (the stream, three zero bytes, a
 -- big-endian length) and that many bytes.
+--
+-- Only a container without a TTY multiplexes its output: read that of one
+-- with @Tty@ set with 'readAll'. A header that is not a frame's, or a
+-- stream that ends inside a frame, throws a 'DockerDecodeError'.
 frames :: BodyReader -> IO (IO (Maybe (StdStream, ByteString)))
 frames body = do
   buffer <- newIORef B.empty
-  let fill n = do
+  let -- Read until n bytes are buffered, concatenating once.
+      fill n = do
         have <- readIORef buffer
         if B.length have >= n
           then pure True
           else do
-            chunk <- brRead body
-            if B.null chunk
-              then pure False
-              else writeIORef buffer (have <> chunk) >> fill n
+            let go acc len
+                  | len >= n = pure (True, acc)
+                  | otherwise = do
+                      chunk <- brRead body
+                      if B.null chunk then pure (False, acc) else go (chunk : acc) (len + B.length chunk)
+            (ok, chunks) <- go [] (B.length have)
+            writeIORef buffer (B.concat (have : reverse chunks))
+            pure ok
       take' n = do
         have <- readIORef buffer
         let (a, b) = B.splitAt n have
@@ -63,27 +73,37 @@ frames body = do
       next = do
         ok <- fill 8
         if not ok
-          then pure Nothing
+          then do
+            rest <- readIORef buffer
+            if B.null rest then pure Nothing else broken "it ends inside a frame's header"
           else do
             header <- take' 8
+            stream <- maybe (broken ("a frame cannot start with " <> show (B.unpack header) <> "; is it a TTY's output?")) pure (streamOf header)
             let size = B.foldl' (\acc w -> (acc `shiftL` 8) .|. fromIntegral w) (0 :: Int) (B.drop 4 header)
             complete <- fill size
             if not complete
-              then throwIO (DockerDecodeError "a multiplexed stream" "it ends inside a frame")
+              then broken "it ends inside a frame"
               else do
                 payload <- take' size
-                pure (Just (streamOf (B.index header 0), payload))
+                pure (Just (stream, payload))
   pure next
   where
-    streamOf 0 = Stdin
-    streamOf 2 = Stderr
-    streamOf _ = Stdout
+    broken = throwIO . DockerDecodeError "a multiplexed stream"
+    streamOf header
+      | B.take 3 (B.drop 1 header) /= B.replicate 3 0 = Nothing
+      | otherwise = case B.index header 0 of
+          0 -> Just Stdin
+          1 -> Just Stdout
+          2 -> Just Stderr
+          3 -> Just Systemerr
+          _ -> Nothing
 
 -- | Every frame of multiplexed output, in order.
 readFrames :: BodyReader -> IO [(StdStream, ByteString)]
 readFrames body = frames body >>= collect
 
 -- | A reader of a body with one JSON value per line, Nothing at the end.
+-- Blank lines are skipped, and a line may end with CRLF.
 jsonLines :: JSON.FromJSON a => BodyReader -> IO (IO (Maybe a))
 jsonLines body = do
   buffer <- newIORef B.empty
@@ -93,16 +113,23 @@ jsonLines body = do
           Just i -> do
             let (line, rest) = B.splitAt i have
             writeIORef buffer (B.drop 1 rest)
-            if B.all (`B.elem` " \r\t") line then next else Just <$> decode line
-          Nothing -> do
-            chunk <- brRead body
-            if B.null chunk
-              then do
-                writeIORef buffer B.empty
-                if B.all (`B.elem` " \r\n\t") have then pure Nothing else Just <$> decode have
-              else writeIORef buffer (have <> chunk) >> next
+            if blank line then next else Just <$> decode line
+          Nothing -> more [have]
+      -- Read chunks until one has a newline, concatenating once.
+      more acc = do
+        chunk <- brRead body
+        if B.null chunk
+          then do
+            let rest = B.concat (reverse acc)
+            writeIORef buffer B.empty
+            if blank rest then pure Nothing else Just <$> decode rest
+          else
+            if BC.elem '\n' chunk
+              then writeIORef buffer (B.concat (reverse (chunk : acc))) >> next
+              else more (chunk : acc)
   pure next
   where
+    blank = B.all (`B.elem` " \r\n\t")
     decode line = either (throwIO . DockerDecodeError "a JSON line") pure (JSON.eitherDecodeStrict line)
 
 -- | Every value of a body with one JSON value per line.

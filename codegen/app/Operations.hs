@@ -63,6 +63,11 @@ data Result
     RUnit
   | -- | A plain-text body.
     RText
+  | -- | No body, but headers that say what the operation answers, as
+    -- @X-Docker-Container-Path-Stat@.
+    RHeaders
+  | -- | A plain-text body and headers that say more, as those of a ping.
+    RTextHeaders
   | -- | A body to stream to a callback.
     RStream
 
@@ -161,7 +166,12 @@ operations spec decls = mapMaybe op (specOperations spec)
           Just (Object rs) -> [(K.toText k, r) | (k, r) <- sortOn fst (KM.toList rs), "2" `T.isPrefixOf` K.toText k]
           _ -> []
         schemas = [s | (_, r) <- responses, Just s <- [field "schema" r]]
-        result
+        withHeaders = any (\(_, r) -> isJust (field "headers" r)) responses
+        result = case result0 of
+          RUnit | withHeaders -> RHeaders
+          RText | withHeaders -> RTextHeaders
+          r -> r
+        result0
           | oid `Set.member` streaming || any (`elem` byteStreams) produces = RStream
           | otherwise = case schemas of
               [] -> RUnit
@@ -259,10 +269,13 @@ renderOp o =
       TMaybe _ -> "maybe [] (" <> f <> " " <> quote (fieldKey fld) <> ") (" <> fieldName fld <> " params)"
       _ -> f <> " " <> quote (fieldKey fld) <> " (" <> fieldName fld <> " params)"
     (runner, resultTy) = case opResult o of
+      RJson t@(TList _) -> ("requestList", ["  IO " <> paren (renderTy t)])
       RJson t -> ("requestJson", ["  IO " <> paren (renderTy t)])
       RMaybeJson t -> ("requestMaybeJson", ["  IO (Maybe " <> paren (renderTy t) <> ")"])
       RUnit -> ("requestUnit", ["  IO ()"])
       RText -> ("requestText", ["  IO Text"])
+      RHeaders -> ("requestHeadersOnly", ["  -- | The headers of the answer.", "  IO ResponseHeaders"])
+      RTextHeaders -> ("requestTextHeaders", ["  -- | The answer, and its headers.", "  IO (Text, ResponseHeaders)"])
       RStream -> ("requestStream", ["  -- | Given the status and headers of the answer, and its body to read.", "  (Response BodyReader -> IO a) ->", "  IO a"])
 
 renderOperationsModule :: Text -> Text -> [Op] -> Text
@@ -277,8 +290,11 @@ renderOperationsModule version source ops =
            "-- named after its operation id. Its path parameters come first, then",
            "-- its body, then a record of its query and header parameters, built from",
            "-- @mk...Params@ with record update syntax. An answer outside 2xx (and",
-           "-- 304) is thrown as a 'DockerError'. An operation that streams its",
-           "-- answer hands it to a callback; \"Docker.Engine.Stream\" reads it.",
+           "-- 304) is thrown as a 'DockerError'. A list the daemon answers as null",
+           "-- is empty. An operation that streams its answer hands it to a",
+           "-- callback; \"Docker.Engine.Stream\" reads it. The hijacked operations",
+           "-- ('containerAttach', 'execStart') only read: their input cannot be",
+           "-- written.",
            "module Docker.Engine.Operations where",
            "",
            "import Data.Aeson (Value)",
@@ -287,8 +303,10 @@ renderOperationsModule version source ops =
            "import Data.Text (Text)",
            "import GHC.Generics (Generic)",
            "import Network.HTTP.Client (BodyReader, RequestBody, Response)",
+           "import Network.HTTP.Types (ResponseHeaders)",
            "",
            "import Docker.Engine.Client",
+           "import Docker.Engine.Internal",
            "import Docker.Engine.Types",
            ""
          ]
