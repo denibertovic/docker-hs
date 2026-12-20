@@ -12,6 +12,13 @@ First release as `docker-engine`, forked from `docker` 0.7.0.1.
   hand-written `Docker.Client.*` API is unchanged. Every failure of it is a
   `DockerError`; the request machinery is in `Docker.Engine.Internal`, which
   is not part of the stable API.
+- Query and header parameters that hold JSON are typed: `buildargs` and
+  `labels` (`Map Text Text`), `cachefrom` (`[Text]`), `outputs` (`[Value]`),
+  `X-Registry-Auth` (`AuthConfig`) and `X-Registry-Config`
+  (`Map Text AuthConfig`), as `filters` was.
+- A record built from another by `allOf` shares its nested types: `HostConfig`
+  and `ContainerUpdateRequest` use `ResourcesUlimitsItem` and
+  `ResourcesBlkioWeightDeviceItem` instead of copies of their own.
 - The package is licensed `BSD-3-Clause AND Apache-2.0`, for the spec's
   documentation in the generated modules; Moby's `NOTICE` is included.
 

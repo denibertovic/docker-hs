@@ -61,6 +61,10 @@ main = do
   output (`readFrames`, for a container without a TTY; use `readAll` for one
   with) and JSON progress lines (`readJsonLines`). A pull or build that fails
   still answers 200: look for `progressError` in its messages.
+- Parameters the API takes as JSON in a string are typed: `filters`
+  (`Map Text [Text]`), a build's `buildargs`, `labels` and `cachefrom`, and
+  registry credentials (`X-Registry-Auth` is an `AuthConfig`, sent as
+  base64 JSON).
 - `containerAttach` and `execStart` only read the container's output; its
   input cannot be written.
 

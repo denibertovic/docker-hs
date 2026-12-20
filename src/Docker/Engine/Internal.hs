@@ -8,7 +8,9 @@ module Docker.Engine.Internal
     buildRequest,
     QueryValue (..),
     queryParam,
+    jsonQueryParam,
     headerParam,
+    authHeaderParam,
     jsonBody,
     rawBody,
 
@@ -35,12 +37,12 @@ import qualified Data.Aeson               as JSON
 import qualified Data.Aeson.KeyMap        as KM
 import           Data.ByteString          (ByteString)
 import qualified Data.ByteString          as B
+import qualified Data.ByteString.Base64.URL as B64URL
 import qualified Data.ByteString.Builder  as BB
 import qualified Data.ByteString.Char8    as BC
 import qualified Data.ByteString.Lazy     as BL
 import qualified Data.CaseInsensitive     as CI
 import           Data.Int                 (Int64)
-import           Data.Map.Strict          (Map)
 import           Data.Text                (Text)
 import qualified Data.Text                as T
 import qualified Data.Text.Encoding       as TE
@@ -93,17 +95,23 @@ instance QueryValue Int64 where
 instance QueryValue a => QueryValue [a] where
   queryValues = concatMap queryValues
 
--- | Filters are a JSON object of lists, as @{"label":["a=b"]}@.
-instance QueryValue (Map Text [Text]) where
-  queryValues m = [BL.toStrict (JSON.encode m)]
-
 -- | A query parameter, as the generated operations add one.
 queryParam :: QueryValue a => ByteString -> a -> [QueryItem]
 queryParam k v = [(k, Just x) | x <- queryValues v]
 
--- | A header parameter, as @X-Registry-Auth@.
+-- | A query parameter whose value is JSON, as the filters
+-- @{"label":["a=b"]}@ or a build's @buildargs@.
+jsonQueryParam :: JSON.ToJSON a => ByteString -> a -> [QueryItem]
+jsonQueryParam k v = [(k, Just (BL.toStrict (JSON.encode v)))]
+
+-- | A header parameter.
 headerParam :: HeaderName -> Text -> [Header]
 headerParam k v = [(k, TE.encodeUtf8 v)]
+
+-- | A header of registry credentials, as @X-Registry-Auth@: JSON in
+-- URL-safe base64.
+authHeaderParam :: JSON.ToJSON a => HeaderName -> a -> [Header]
+authHeaderParam k v = [(k, B64URL.encode (BL.toStrict (JSON.encode v)))]
 
 -- | A body of JSON.
 jsonBody :: JSON.ToJSON a => a -> (ByteString, RequestBody)

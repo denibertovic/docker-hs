@@ -1877,7 +1877,7 @@ data ContainerUpdateRequest = ContainerUpdateRequest
     -- \`\`\`
     -- [{\"Path\": \"device_path\", \"Weight\": weight}]
     -- \`\`\`
-    containerUpdateRequestBlkioWeightDevice :: Maybe [ContainerUpdateRequestBlkioWeightDeviceItem]
+    containerUpdateRequestBlkioWeightDevice :: Maybe [ResourcesBlkioWeightDeviceItem]
   , -- | Path to \`cgroups\` under which the container\'s \`cgroup\` is created. If
     -- the path is not absolute, the path is considered to be relative to the
     -- \`cgroups\` path of the init process. Cgroups are created if they do not
@@ -1957,7 +1957,7 @@ data ContainerUpdateRequest = ContainerUpdateRequest
     -- \`\`\`
     -- {\"Name\": \"nofile\", \"Soft\": 1024, \"Hard\": 2048}
     -- \`\`\`
-    containerUpdateRequestUlimits :: Maybe [ContainerUpdateRequestUlimitsItem]
+    containerUpdateRequestUlimits :: Maybe [ResourcesUlimitsItem]
   }
   deriving (Eq, Show, Generic)
 
@@ -2071,69 +2071,6 @@ instance ToJSON ContainerUpdateRequest where
         , ("PidsLimit" .=) <$> containerUpdateRequestPidsLimit x
         , ("RestartPolicy" .=) <$> containerUpdateRequestRestartPolicy x
         , ("Ulimits" .=) <$> containerUpdateRequestUlimits x
-        ]
-
-data ContainerUpdateRequestBlkioWeightDeviceItem = ContainerUpdateRequestBlkioWeightDeviceItem
-  { containerUpdateRequestBlkioWeightDeviceItemPath :: Maybe Text
-  , containerUpdateRequestBlkioWeightDeviceItemWeight :: Maybe Int
-  }
-  deriving (Eq, Show, Generic)
-
--- | A 'ContainerUpdateRequestBlkioWeightDeviceItem' with every field 'Nothing'.
-mkContainerUpdateRequestBlkioWeightDeviceItem :: ContainerUpdateRequestBlkioWeightDeviceItem
-mkContainerUpdateRequestBlkioWeightDeviceItem =
-  ContainerUpdateRequestBlkioWeightDeviceItem
-    { containerUpdateRequestBlkioWeightDeviceItemPath = Nothing
-    , containerUpdateRequestBlkioWeightDeviceItemWeight = Nothing
-    }
-
-instance FromJSON ContainerUpdateRequestBlkioWeightDeviceItem where
-  parseJSON = withObject "ContainerUpdateRequestBlkioWeightDeviceItem" $ \o ->
-    ContainerUpdateRequestBlkioWeightDeviceItem
-      <$> o .:? "Path"
-      <*> o .:? "Weight"
-
-instance ToJSON ContainerUpdateRequestBlkioWeightDeviceItem where
-  toJSON x =
-    object $
-      catMaybes
-        [ ("Path" .=) <$> containerUpdateRequestBlkioWeightDeviceItemPath x
-        , ("Weight" .=) <$> containerUpdateRequestBlkioWeightDeviceItemWeight x
-        ]
-
-data ContainerUpdateRequestUlimitsItem = ContainerUpdateRequestUlimitsItem
-  { -- | Hard limit
-    containerUpdateRequestUlimitsItemHard :: Maybe Int
-  , -- | Name of ulimit
-    containerUpdateRequestUlimitsItemName :: Maybe Text
-  , -- | Soft limit
-    containerUpdateRequestUlimitsItemSoft :: Maybe Int
-  }
-  deriving (Eq, Show, Generic)
-
--- | A 'ContainerUpdateRequestUlimitsItem' with every field 'Nothing'.
-mkContainerUpdateRequestUlimitsItem :: ContainerUpdateRequestUlimitsItem
-mkContainerUpdateRequestUlimitsItem =
-  ContainerUpdateRequestUlimitsItem
-    { containerUpdateRequestUlimitsItemHard = Nothing
-    , containerUpdateRequestUlimitsItemName = Nothing
-    , containerUpdateRequestUlimitsItemSoft = Nothing
-    }
-
-instance FromJSON ContainerUpdateRequestUlimitsItem where
-  parseJSON = withObject "ContainerUpdateRequestUlimitsItem" $ \o ->
-    ContainerUpdateRequestUlimitsItem
-      <$> o .:? "Hard"
-      <*> o .:? "Name"
-      <*> o .:? "Soft"
-
-instance ToJSON ContainerUpdateRequestUlimitsItem where
-  toJSON x =
-    object $
-      catMaybes
-        [ ("Hard" .=) <$> containerUpdateRequestUlimitsItemHard x
-        , ("Name" .=) <$> containerUpdateRequestUlimitsItemName x
-        , ("Soft" .=) <$> containerUpdateRequestUlimitsItemSoft x
         ]
 
 -- | OK response to ContainerUpdate operation
@@ -3552,7 +3489,7 @@ data HostConfig = HostConfig
     -- \`\`\`
     -- [{\"Path\": \"device_path\", \"Weight\": weight}]
     -- \`\`\`
-    hostConfigBlkioWeightDevice :: Maybe [HostConfigBlkioWeightDeviceItem]
+    hostConfigBlkioWeightDevice :: Maybe [ResourcesBlkioWeightDeviceItem]
   , -- | A list of kernel capabilities to add to the container. Conflicts
     -- with option \'Capabilities\'.
     hostConfigCapAdd :: Maybe [Text]
@@ -3743,7 +3680,7 @@ data HostConfig = HostConfig
     -- \`\`\`
     -- {\"Name\": \"nofile\", \"Soft\": 1024, \"Hard\": 2048}
     -- \`\`\`
-    hostConfigUlimits :: Maybe [HostConfigUlimitsItem]
+    hostConfigUlimits :: Maybe [ResourcesUlimitsItem]
   , -- | Sets the usernamespace mode for the container when usernamespace
     -- remapping option is enabled.
     hostConfigUsernsMode :: Maybe Text
@@ -3981,34 +3918,6 @@ instance ToJSON HostConfig where
         , ("VolumesFrom" .=) <$> hostConfigVolumesFrom x
         ]
 
-data HostConfigBlkioWeightDeviceItem = HostConfigBlkioWeightDeviceItem
-  { hostConfigBlkioWeightDeviceItemPath :: Maybe Text
-  , hostConfigBlkioWeightDeviceItemWeight :: Maybe Int
-  }
-  deriving (Eq, Show, Generic)
-
--- | A 'HostConfigBlkioWeightDeviceItem' with every field 'Nothing'.
-mkHostConfigBlkioWeightDeviceItem :: HostConfigBlkioWeightDeviceItem
-mkHostConfigBlkioWeightDeviceItem =
-  HostConfigBlkioWeightDeviceItem
-    { hostConfigBlkioWeightDeviceItemPath = Nothing
-    , hostConfigBlkioWeightDeviceItemWeight = Nothing
-    }
-
-instance FromJSON HostConfigBlkioWeightDeviceItem where
-  parseJSON = withObject "HostConfigBlkioWeightDeviceItem" $ \o ->
-    HostConfigBlkioWeightDeviceItem
-      <$> o .:? "Path"
-      <*> o .:? "Weight"
-
-instance ToJSON HostConfigBlkioWeightDeviceItem where
-  toJSON x =
-    object $
-      catMaybes
-        [ ("Path" .=) <$> hostConfigBlkioWeightDeviceItemPath x
-        , ("Weight" .=) <$> hostConfigBlkioWeightDeviceItemWeight x
-        ]
-
 -- | cgroup namespace mode for the container. Possible values are:
 --
 -- - \`\"private\"\`: the container runs in its own private cgroup namespace
@@ -4129,41 +4038,6 @@ instance ToJSON HostConfigLogConfigType where
     HostConfigLogConfigTypeEtwlogs -> "etwlogs"
     HostConfigLogConfigTypeNone -> "none"
     HostConfigLogConfigTypeOther other -> other
-
-data HostConfigUlimitsItem = HostConfigUlimitsItem
-  { -- | Hard limit
-    hostConfigUlimitsItemHard :: Maybe Int
-  , -- | Name of ulimit
-    hostConfigUlimitsItemName :: Maybe Text
-  , -- | Soft limit
-    hostConfigUlimitsItemSoft :: Maybe Int
-  }
-  deriving (Eq, Show, Generic)
-
--- | A 'HostConfigUlimitsItem' with every field 'Nothing'.
-mkHostConfigUlimitsItem :: HostConfigUlimitsItem
-mkHostConfigUlimitsItem =
-  HostConfigUlimitsItem
-    { hostConfigUlimitsItemHard = Nothing
-    , hostConfigUlimitsItemName = Nothing
-    , hostConfigUlimitsItemSoft = Nothing
-    }
-
-instance FromJSON HostConfigUlimitsItem where
-  parseJSON = withObject "HostConfigUlimitsItem" $ \o ->
-    HostConfigUlimitsItem
-      <$> o .:? "Hard"
-      <*> o .:? "Name"
-      <*> o .:? "Soft"
-
-instance ToJSON HostConfigUlimitsItem where
-  toJSON x =
-    object $
-      catMaybes
-        [ ("Hard" .=) <$> hostConfigUlimitsItemHard x
-        , ("Name" .=) <$> hostConfigUlimitsItemName x
-        , ("Soft" .=) <$> hostConfigUlimitsItemSoft x
-        ]
 
 data IPAM = IPAM
   { -- | List of IPAM configuration options, specified as a map:

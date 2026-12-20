@@ -39,13 +39,36 @@ data Op = Op
     opSegments :: [Either Text Int],
     opPathArgs :: [(Text, Maybe Text)],
     opBody :: Maybe Body,
-    -- | The query and header parameters, each with where it goes.
-    opParams :: [(Location, Field)],
+    -- | The query and header parameters.
+    opParams :: [Param],
     opResult :: Result
   }
 
 data Location = Query | Header
   deriving (Eq)
+
+-- | A query or header parameter: where it goes, the function of
+-- "Docker.Engine.Internal" that writes it, and its field of the
+-- operation's parameters record.
+data Param = Param
+  { paramLocation :: Location,
+    paramEncoder :: Text,
+    paramField :: Field
+  }
+
+-- | Parameters the spec types as strings that hold JSON, or base64 JSON,
+-- with the type they hold and how to write it.
+encodedParams :: Map.Map Text (Ty, Text)
+encodedParams =
+  Map.fromList
+    [ ("filters", (TMap (TList TText), "jsonQueryParam")),
+      ("cachefrom", (TList TText, "jsonQueryParam")),
+      ("buildargs", (TMap TText, "jsonQueryParam")),
+      ("labels", (TMap TText, "jsonQueryParam")),
+      ("outputs", (TList TValue, "jsonQueryParam")),
+      ("X-Registry-Auth", (TRef "AuthConfig", "authHeaderParam")),
+      ("X-Registry-Config", (TMap (TRef "AuthConfig"), "authHeaderParam"))
+    ]
 
 data Body = Body
   { bodyRequired :: Bool,
@@ -153,11 +176,11 @@ operations spec decls = mapMaybe op (specOperations spec)
           [] -> Nothing
         prefix = lowerFirst (oid <> "Params")
         params =
-          [ (loc, Field name (prefix <> pascal name) (if bool "required" p then ty else TMaybe ty) (description p))
+          [ Param loc enc (Field name (prefix <> pascal name) (if bool "required" p then ty else TMaybe ty) (description p))
             | p <- ps,
               Just loc <- [location p],
               Just name <- [text "name" p],
-              let ty = paramTy name p
+              let (ty, enc) = paramTy loc name p
           ]
         produces = case strings "produces" o of
           [] -> globalProduces
@@ -185,13 +208,14 @@ operations spec decls = mapMaybe op (specOperations spec)
       Just "query" -> Just Query
       Just "header" -> Just Header
       _ -> Nothing
-    paramTy name p
-      | name == "filters" = TMap (TList TText)
+    paramTy loc name p
+      | Just e <- Map.lookup name encodedParams = e
+      | loc == Header = (TText, "headerParam")
       | otherwise = case text "type" p of
-          Just "boolean" -> TBool
-          Just "integer" -> if text "format" p == Just "int64" then TInt64 else TInt
-          Just "array" -> TList TText
-          _ -> TText
+          Just "boolean" -> (TBool, "queryParam")
+          Just "integer" -> (if text "format" p == Just "int64" then TInt64 else TInt, "queryParam")
+          Just "array" -> (TList TText, "queryParam")
+          _ -> (TText, "queryParam")
 
 strings :: Text -> Value -> [Text]
 strings k v = case field k v of
@@ -205,7 +229,7 @@ operationNames o =
   funName o
     : if null (opParams o)
       then []
-      else paramsName o : ("mk" <> paramsName o) : map (fieldName . snd) (opParams o)
+      else paramsName o : ("mk" <> paramsName o) : map (fieldName . paramField) (opParams o)
 
 funName :: Op -> Text
 funName = lowerFirst . opId
@@ -230,8 +254,8 @@ renderOp o =
          "      { reqMethod = " <> quote (opMethod o),
          "      , reqPath = [" <> T.intercalate ", " (map segment (opSegments o)) <> "]"
        ]
-    <> list "reqQuery" [param "queryParam" f | (Query, f) <- opParams o]
-    <> list "reqHeaders" [param "headerParam" f | (Header, f) <- opParams o]
+    <> list "reqQuery" [param (paramEncoder p) (paramField p) | p <- opParams o, paramLocation p == Query]
+    <> list "reqHeaders" [param (paramEncoder p) (paramField p) | p <- opParams o, paramLocation p == Header]
     <> [ "      , reqBody = " <> maybe "Nothing" bodyExpr (opBody o),
          "      }"
        ]
@@ -256,7 +280,7 @@ renderOp o =
           renderRecord
             (paramsName o)
             (Just ("The query and header parameters of '" <> funName o <> "'."))
-            (map snd (opParams o))
+            (map paramField (opParams o))
       | otherwise = []
     bodyArg b =
       haddock "  " (bodyDoc b)
