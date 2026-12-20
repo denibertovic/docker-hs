@@ -15,23 +15,50 @@ The client speaks Docker Engine API `v1.44` by default (set `apiVer` in
 `DockerClientOpts` to change it). Docker 29 rejects anything older than its
 minimum API version, which is 1.44 by default.
 
-## Types
+## Usage
 
-`Docker.Engine.Types` has every type of the Engine API v1.44, generated from
-Docker's Swagger definition in [`spec/`](spec). A record's fields are prefixed
-with its name (`containerSummaryId`); a field the definition does not require
-is a `Maybe`, and `mkContainerCreateRequest` and the like give a record with
-only its required fields set, to fill in with record update syntax:
+`Docker.Engine` has every operation and type of the Engine API v1.44,
+generated from Docker's Swagger definition in [`spec/`](spec):
 
 ```haskell
-mkContainerCreateRequest
-  { containerCreateRequestImage = Just "alpine:3"
-  , containerCreateRequestCmd = Just ["echo", "hello"]
-  }
+import Docker.Engine
+
+main :: IO ()
+main = do
+  client <- clientFromEnv -- DOCKER_HOST, else /var/run/docker.sock
+  created <- containerCreate client
+    mkContainerCreateRequest
+      { containerCreateRequestImage = Just "alpine:3"
+      , containerCreateRequestCmd = Just ["echo", "hello"]
+      }
+    mkContainerCreateParams
+  let cid = containerCreateResponseId created
+  containerStart client cid mkContainerStartParams
+  _ <- containerWait client cid mkContainerWaitParams
+  output <- containerLogs client cid mkContainerLogsParams {containerLogsParamsStdout = Just True}
+    (readFrames . responseBody)
+  print output -- [(Stdout,"hello\n")]
+  containerDelete client cid mkContainerDeleteParams
 ```
 
-A string enum has an `...Other Text` constructor for values a newer daemon
-sends. Run `make generate` after changing the spec or the generator.
+- An operation is a function named after its operation id (`containerCreate`
+  for `ContainerCreate`). Its path parameters come first, then its body, then
+  a record of its query and header parameters.
+- A record's fields are prefixed with its name. A field the definition does
+  not require is a `Maybe`, and `mk...` gives a record with only its required
+  fields set, to fill in with record update syntax.
+- A string enum has an `...Other Text` constructor for values a newer daemon
+  sends.
+- An answer outside 2xx (and 304) is thrown as a `DockerError`.
+- An operation that streams its answer (logs, attach, pull, build, events,
+  stats) hands it to a callback; `Docker.Engine.Stream` reads multiplexed
+  output (`readFrames`) and JSON progress lines (`readJsonLines`,
+  `progressError`).
+
+The older `Docker.Client` API of the `docker` package is still here,
+unchanged.
+
+Run `make generate` after changing the spec or the generator.
 
 ## Documentation
 
