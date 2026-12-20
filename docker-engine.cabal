@@ -5,14 +5,16 @@ synopsis:            A Docker Engine API client over the unix socket
 description:         A client for the Docker Engine API, a maintained fork of the docker package (docker-hs).
 homepage:            https://github.com/Ikepeeee/docker-engine
 bug-reports:         https://github.com/Ikepeeee/docker-engine/issues
-license:             BSD-3-Clause
-license-file:        LICENSE
+-- The library is BSD-3-Clause; the documentation of Docker.Engine.Types and
+-- Docker.Engine.Operations comes from Moby's API spec, under Apache-2.0.
+license:             BSD-3-Clause AND Apache-2.0
+license-files:       LICENSE, spec/LICENSE
 author:              Deni Bertovic <deni@denibertovic.com>, James Parker <jp@jamesparker.me>, Toru Ikeda
 maintainer:          Toru Ikeda
 copyright:           (c) 2014 Deni Bertovic, (c) 2026 Toru Ikeda
 category:            Network
 build-type:          Simple
-extra-doc-files:     README.md, CHANGELOG.md, spec/LICENSE, spec/README.md
+extra-doc-files:     README.md, CHANGELOG.md, spec/NOTICE, spec/README.md
 stability:           experimental
 tested-with:         GHC == 9.10.3
 
@@ -22,6 +24,7 @@ library
   exposed-modules:     Docker.Client, Docker.Client.Api, Docker.Client.Types, Docker.Client.Internal, Docker.Client.Http, Docker.Client.Utils
                      , Docker.Engine
                      , Docker.Engine.Client
+                     , Docker.Engine.Internal
                      , Docker.Engine.Operations
                      , Docker.Engine.Stream
                      , Docker.Engine.Types
@@ -83,7 +86,7 @@ test-suite docker-engine-tests
                        , vector ^>= 0.13.2
     type:                exitcode-stdio-1.0
     main-is:             tests.hs
-    other-modules:       Engine
+    other-modules:       Engine, Offline
     hs-source-dirs:      tests
     default-language:    Haskell2010
 

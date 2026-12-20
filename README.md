@@ -49,11 +49,23 @@ main = do
   fields set, to fill in with record update syntax.
 - A string enum has an `...Other Text` constructor for values a newer daemon
   sends.
-- An answer outside 2xx (and 304) is thrown as a `DockerError`.
+- Every failure is a `DockerError`: an answer outside 2xx (and 304) with the
+  daemon's message, an answer that does not decode, a connection that fails,
+  or a client set up wrongly (`clientFromEnv` refuses `DOCKER_TLS_VERIFY`
+  rather than connect without TLS). A list the daemon answers as `null` is
+  empty.
+- An operation whose answer is in its headers returns them
+  (`containerArchiveInfo`; `systemPing` returns its body and headers).
 - An operation that streams its answer (logs, attach, pull, build, events,
   stats) hands it to a callback; `Docker.Engine.Stream` reads multiplexed
-  output (`readFrames`) and JSON progress lines (`readJsonLines`,
-  `progressError`).
+  output (`readFrames`, for a container without a TTY; use `readAll` for one
+  with) and JSON progress lines (`readJsonLines`). A pull or build that fails
+  still answers 200: look for `progressError` in its messages.
+- `containerAttach` and `execStart` only read the container's output; its
+  input cannot be written.
+
+`Docker.Engine.Internal` is what the generated code calls; it is not part
+of the stable API.
 
 The older `Docker.Client` API of the `docker` package is still here,
 unchanged.

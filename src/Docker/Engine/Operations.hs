@@ -12,8 +12,11 @@
 -- named after its operation id. Its path parameters come first, then
 -- its body, then a record of its query and header parameters, built from
 -- @mk...Params@ with record update syntax. An answer outside 2xx (and
--- 304) is thrown as a 'DockerError'. An operation that streams its
--- answer hands it to a callback; "Docker.Engine.Stream" reads it.
+-- 304) is thrown as a 'DockerError'. A list the daemon answers as null
+-- is empty. An operation that streams its answer hands it to a
+-- callback; "Docker.Engine.Stream" reads it. The hijacked operations
+-- ('containerAttach', 'execStart') only read: their input cannot be
+-- written.
 module Docker.Engine.Operations where
 
 import Data.Aeson (Value)
@@ -22,8 +25,10 @@ import Data.Map.Strict (Map)
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Network.HTTP.Client (BodyReader, RequestBody, Response)
+import Network.HTTP.Types (ResponseHeaders)
 
 import Docker.Engine.Client
+import Docker.Engine.Internal
 import Docker.Engine.Types
 
 -- | The query and header parameters of \'buildPrune\'.
@@ -162,7 +167,7 @@ configList ::
   ConfigListParams ->
   IO [Config]
 configList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["configs"]
@@ -282,9 +287,10 @@ containerArchiveInfo ::
   -- | id: ID or name of the container
   Text ->
   ContainerArchiveInfoParams ->
-  IO ()
+  -- | The headers of the answer.
+  IO ResponseHeaders
 containerArchiveInfo client p1 params =
-  requestUnit client
+  requestHeadersOnly client
     Req
       { reqMethod = "HEAD"
       , reqPath = ["containers", p1, "archive"]
@@ -475,7 +481,7 @@ containerChanges ::
   Text ->
   IO [FilesystemChange]
 containerChanges client p1 =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["containers", p1, "changes"]
@@ -765,7 +771,7 @@ containerList ::
   ContainerListParams ->
   IO [ContainerSummary]
 containerList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["containers", "json"]
@@ -1434,7 +1440,7 @@ getPluginPrivileges ::
   GetPluginPrivilegesParams ->
   IO [PluginPrivilege]
 getPluginPrivileges client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["plugins", "privileges"]
@@ -1822,7 +1828,7 @@ imageDelete ::
   ImageDeleteParams ->
   IO [ImageDeleteResponseItem]
 imageDelete client p1 params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "DELETE"
       , reqPath = ["images", p1]
@@ -1935,7 +1941,7 @@ imageHistory ::
   Text ->
   IO [ImageHistoryResponseItem]
 imageHistory client p1 =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["images", p1, "history"]
@@ -2007,7 +2013,7 @@ imageList ::
   ImageListParams ->
   IO [ImageSummary]
 imageList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["images", "json"]
@@ -2208,7 +2214,7 @@ imageSearch ::
   ImageSearchParams ->
   IO [ImageSearchResponseItem]
 imageSearch client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["images", "search"]
@@ -2427,7 +2433,7 @@ networkList ::
   NetworkListParams ->
   IO [Network]
 networkList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["networks"]
@@ -2561,7 +2567,7 @@ nodeList ::
   NodeListParams ->
   IO [Node]
 nodeList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["nodes"]
@@ -2809,7 +2815,7 @@ pluginList ::
   PluginListParams ->
   IO [Plugin]
 pluginList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["plugins"]
@@ -3115,7 +3121,7 @@ secretList ::
   SecretListParams ->
   IO [Secret]
 secretList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["secrets"]
@@ -3294,7 +3300,7 @@ serviceList ::
   ServiceListParams ->
   IO [Service]
 serviceList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["services"]
@@ -3767,9 +3773,10 @@ systemInfo client =
 -- @GET \/_ping@
 systemPing ::
   Client ->
-  IO Text
+  -- | The answer, and its headers.
+  IO (Text, ResponseHeaders)
 systemPing client =
-  requestText client
+  requestTextHeaders client
     Req
       { reqMethod = "GET"
       , reqPath = ["_ping"]
@@ -3785,9 +3792,10 @@ systemPing client =
 -- @HEAD \/_ping@
 systemPingHead ::
   Client ->
-  IO Text
+  -- | The answer, and its headers.
+  IO (Text, ResponseHeaders)
 systemPingHead client =
-  requestText client
+  requestTextHeaders client
     Req
       { reqMethod = "HEAD"
       , reqPath = ["_ping"]
@@ -3864,7 +3872,7 @@ taskList ::
   TaskListParams ->
   IO [Task]
 taskList client params =
-  requestJson client
+  requestList client
     Req
       { reqMethod = "GET"
       , reqPath = ["tasks"]
