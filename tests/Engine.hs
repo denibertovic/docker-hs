@@ -14,6 +14,10 @@ import qualified Data.Text             as T
 import           Test.Tasty
 import           Test.Tasty.HUnit
 
+import qualified Codec.Archive.Tar      as Tar
+import qualified Codec.Archive.Tar.Entry as Tar
+import           Network.HTTP.Client   (RequestBody (..))
+
 import           Docker.Engine
 
 engineTests :: IO Client -> TestTree
@@ -102,6 +106,26 @@ engineTests getClient =
           (readJsonLines . responseBody)
         assertBool "some progress" (not (null messages))
         mapMaybe progressError (messages :: [JSON.Value]) @?= []
+    , testCase "build an image with build args and labels" $ do
+        c <- getClient
+        let dockerfile = "FROM docker-hs/test:latest\nARG GREETING\nLABEL greeting=$GREETING\n"
+            tag = "docker-engine-test/build:latest"
+        context <- either (assertFailure . show) pure (Tar.toTarPath False "Dockerfile")
+        let archive = Tar.write [Tar.fileEntry context dockerfile]
+        messages <- imageBuild c (Just (RequestBodyLBS archive)) mkImageBuildParams
+          { imageBuildParamsT = Just tag
+          , imageBuildParamsBuildargs = Just (Map.fromList [("GREETING", "hello")])
+          , imageBuildParamsLabels = Just (Map.fromList [("test", "docker-engine")])
+          , imageBuildParamsRm = Just True
+          }
+          (readJsonLines . responseBody)
+        mapMaybe progressError (messages :: [JSON.Value]) @?= []
+        image <- imageInspect c tag
+        let labels = imageInspectConfig image >>= imageConfigLabels
+        (labels >>= Map.lookup "greeting") @?= Just "hello"
+        (labels >>= Map.lookup "test") @?= Just "docker-engine"
+        _ <- imageDelete c tag mkImageDeleteParams
+        pure ()
     , testCase "a failed pull reports its error in the stream" $ do
         c <- getClient
         r <- try $ imageCreate c Nothing mkImageCreateParams

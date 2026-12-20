@@ -8,6 +8,8 @@ import           Control.Exception      (try)
 import qualified Data.Aeson             as JSON
 import           Data.ByteString        (ByteString)
 import qualified Data.ByteString        as B
+import qualified Data.ByteString.Base64.URL as B64URL
+import qualified Data.ByteString.Char8  as BC
 import           Data.Functor.Identity  (runIdentity)
 import           Data.IORef             (atomicModifyIORef', newIORef)
 import qualified Data.Map.Strict        as Map
@@ -111,14 +113,22 @@ offlineTests =
             queryParam "all" True @?= [("all", Just "true")]
             queryParam "limit" (3 :: Int) @?= [("limit", Just "3")]
             queryParam "names" ["a", "b c" :: Text] @?= [("names", Just "a"), ("names", Just "b c")]
-            queryParam "filters" (Map.fromList [("label", ["a=b"])] :: Map.Map Text [Text]) @?= [("filters", Just "{\"label\":[\"a=b\"]}")]
+            jsonQueryParam "filters" (Map.fromList [("label", ["a=b"])] :: Map.Map Text [Text]) @?= [("filters", Just "{\"label\":[\"a=b\"]}")]
+            jsonQueryParam "cachefrom" ["a:1", "b:2" :: Text] @?= [("cachefrom", Just "[\"a:1\",\"b:2\"]")]
+        , testCase "registry credentials are base64 JSON" $ do
+            let auth = mkAuthConfig {authConfigUsername = Just "me", authConfigPassword = Just "s3cr?t>"}
+                [(name, value)] = authHeaderParam "X-Registry-Auth" auth
+            name @?= "X-Registry-Auth"
+            -- URL-safe: no + or /.
+            assertBool ("url-safe " ++ show value) (not (BC.any (`elem` ("+/" :: String)) value))
+            (B64URL.decode value >>= JSON.eitherDecodeStrict) @?= Right auth
         , testCase "a path segment with a slash is escaped" $ do
             client <- localClient
             req <- buildRequest client (Req "GET" ["images", "docker-hs/test:latest", "json"] [] [] Nothing)
             path req @?= "/v1.44/images/docker-hs%2Ftest:latest/json"
         , testCase "the query is escaped" $ do
             client <- localClient
-            req <- buildRequest client (Req "GET" ["images", "json"] (queryParam "filters" (Map.fromList [("reference", ["a/b c+d"])] :: Map.Map Text [Text])) [] Nothing)
+            req <- buildRequest client (Req "GET" ["images", "json"] (jsonQueryParam "filters" (Map.fromList [("reference", ["a/b c+d"])] :: Map.Map Text [Text])) [] Nothing)
             queryString req @?= "?filters=%7B%22reference%22%3A%5B%22a%2Fb%20c%2Bd%22%5D%7D"
         , testCase "a body's content type, or the one a header gives" $ do
             client <- localClient

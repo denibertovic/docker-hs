@@ -180,18 +180,33 @@ loneRef parts = case mapMaybe refName parts of
 
 -- | An @allOf@: the properties of every part, each part's @required@
 -- kept, with a referenced part read from the definitions.
+-- A property that comes from a referenced part keeps the types the
+-- definition named for it, as @HostConfig@'s @Ulimits@ from @Resources@
+-- are @ResourcesUlimitsItem@, so that the two records share them.
 allOfDecl :: Defs -> Text -> Value -> [Value] -> Gen ()
 allOfDecl defs hint v parts = do
-  let props = Map.toList (Map.fromList (concatMap (properties . resolve) parts))
-      req = Set.unions (map (required . resolve) parts)
-  fields <- recordFields defs hint props req
+  let flat = concatMap (expand hint) parts
+      owned = Map.toList (Map.fromList [(k, (owner, s)) | (owner, p) <- flat, (k, s) <- properties p])
+      req = Set.unions (map (required . snd) flat)
+  fields <- forM owned $ \(k, (owner, s)) -> recordField defs owner hint req (k, s)
   declare hint (Record (description v) fields)
   where
     resolve p = fromMaybe p (refName p >>= \r -> KM.lookup (K.fromText r) defs)
+    -- A part, with the definition it comes from; a referenced allOf is
+    -- its own parts.
+    expand owner p =
+      let owner' = fromMaybe owner (refName p)
+          r = resolve p
+       in maybe [(owner', r)] (concatMap (expand owner')) (allOf r)
 
 recordFields :: Defs -> Text -> [(Text, Value)] -> Set.Set Text -> Gen [Field]
-recordFields defs hint props req = forM props $ \(k, s) -> do
-  t <- schemaTy defs (hint <> pascal k) s
+recordFields defs hint props req = forM props (recordField defs hint hint req)
+
+-- | A field of a record named by the second name, whose nested types are
+-- named by the first.
+recordField :: Defs -> Text -> Text -> Set.Set Text -> (Text, Value) -> Gen Field
+recordField defs owner hint req (k, s) = do
+  t <- schemaTy defs (owner <> pascal k) s
   let t'
         | k `Set.member` req = nullable s t
         | otherwise = maybeTy t

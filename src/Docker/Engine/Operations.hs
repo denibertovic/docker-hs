@@ -79,7 +79,7 @@ buildPrune client params =
           concat
             [ maybe [] (queryParam "keep-storage") (buildPruneParamsKeepStorage params)
             , maybe [] (queryParam "all") (buildPruneParamsAll params)
-            , maybe [] (queryParam "filters") (buildPruneParamsFilters params)
+            , maybe [] (jsonQueryParam "filters") (buildPruneParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -173,7 +173,7 @@ configList client params =
       , reqPath = ["configs"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (configListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (configListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -780,7 +780,7 @@ containerList client params =
             [ maybe [] (queryParam "all") (containerListParamsAll params)
             , maybe [] (queryParam "limit") (containerListParamsLimit params)
             , maybe [] (queryParam "size") (containerListParamsSize params)
-            , maybe [] (queryParam "filters") (containerListParamsFilters params)
+            , maybe [] (jsonQueryParam "filters") (containerListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -912,7 +912,7 @@ containerPrune client params =
       , reqPath = ["containers", "prune"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (containerPruneParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (containerPruneParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -1467,7 +1467,7 @@ data ImageBuildParams = ImageBuildParams
   , -- | Do not use the cache when building the image.
     imageBuildParamsNocache :: Maybe Bool
   , -- | JSON array of images used for build cache resolution.
-    imageBuildParamsCachefrom :: Maybe Text
+    imageBuildParamsCachefrom :: Maybe [Text]
   , -- | Attempt to pull the image even if an older image exists locally.
     imageBuildParamsPull :: Maybe Text
   , -- | Remove intermediate containers after a successful build.
@@ -1491,13 +1491,13 @@ data ImageBuildParams = ImageBuildParams
     -- For example, the build arg \`FOO=bar\` would become \`{\"FOO\":\"bar\"}\` in JSON. This would result in the query parameter \`buildargs={\"FOO\":\"bar\"}\`. Note that \`{\"FOO\":\"bar\"}\` should be URI component encoded.
     --
     -- [Read more about the buildargs instruction.](https:\/\/docs.docker.com\/engine\/reference\/builder\/\#arg)
-    imageBuildParamsBuildargs :: Maybe Text
+    imageBuildParamsBuildargs :: Maybe (Map Text Text)
   , -- | Size of \`\/dev\/shm\` in bytes. The size must be greater than 0. If omitted the system uses 64MB.
     imageBuildParamsShmsize :: Maybe Int64
   , -- | Squash the resulting images layers into a single layer. *(Experimental release only.)*
     imageBuildParamsSquash :: Maybe Bool
   , -- | Arbitrary key\/value labels to set on the image, as a JSON map of string pairs.
-    imageBuildParamsLabels :: Maybe Text
+    imageBuildParamsLabels :: Maybe (Map Text Text)
   , -- | Sets the networking mode for the run commands during build. Supported
     -- standard values are: \`bridge\`, \`host\`, \`none\`, and \`container:\<name|id>\`.
     -- Any other value is taken as a custom network\'s name or ID to which this
@@ -1522,7 +1522,7 @@ data ImageBuildParams = ImageBuildParams
     -- \`\`\`
     --
     -- Only the registry domain name (and port if not the default 443) are required. However, for legacy reasons, the Docker Hub registry must be specified with both a \`https:\/\/\` prefix and a \`\/v1\/\` suffix even though Docker will prefer to use the v2 registry API.
-    imageBuildParamsXRegistryConfig :: Maybe Text
+    imageBuildParamsXRegistryConfig :: Maybe (Map Text AuthConfig)
   , -- | Platform in the format os[\/arch[\/variant]]
     imageBuildParamsPlatform :: Maybe Text
   , -- | Target build stage
@@ -1538,7 +1538,7 @@ data ImageBuildParams = ImageBuildParams
     -- \`\`\`
     -- [{\"Type\":\"moby\",\"Attrs\":{\"type\":\"image\",\"force-compression\":\"true\",\"compression\":\"zstd\"}}]
     -- \`\`\`
-    imageBuildParamsOutputs :: Maybe Text
+    imageBuildParamsOutputs :: Maybe [Value]
   , -- | Version of the builder backend to use.
     --
     -- - \`1\` is the first generation classic (deprecated) builder in the Docker daemon (default)
@@ -1612,7 +1612,7 @@ imageBuild client body params k =
             , maybe [] (queryParam "remote") (imageBuildParamsRemote params)
             , maybe [] (queryParam "q") (imageBuildParamsQ params)
             , maybe [] (queryParam "nocache") (imageBuildParamsNocache params)
-            , maybe [] (queryParam "cachefrom") (imageBuildParamsCachefrom params)
+            , maybe [] (jsonQueryParam "cachefrom") (imageBuildParamsCachefrom params)
             , maybe [] (queryParam "pull") (imageBuildParamsPull params)
             , maybe [] (queryParam "rm") (imageBuildParamsRm params)
             , maybe [] (queryParam "forcerm") (imageBuildParamsForcerm params)
@@ -1622,20 +1622,20 @@ imageBuild client body params k =
             , maybe [] (queryParam "cpusetcpus") (imageBuildParamsCpusetcpus params)
             , maybe [] (queryParam "cpuperiod") (imageBuildParamsCpuperiod params)
             , maybe [] (queryParam "cpuquota") (imageBuildParamsCpuquota params)
-            , maybe [] (queryParam "buildargs") (imageBuildParamsBuildargs params)
+            , maybe [] (jsonQueryParam "buildargs") (imageBuildParamsBuildargs params)
             , maybe [] (queryParam "shmsize") (imageBuildParamsShmsize params)
             , maybe [] (queryParam "squash") (imageBuildParamsSquash params)
-            , maybe [] (queryParam "labels") (imageBuildParamsLabels params)
+            , maybe [] (jsonQueryParam "labels") (imageBuildParamsLabels params)
             , maybe [] (queryParam "networkmode") (imageBuildParamsNetworkmode params)
             , maybe [] (queryParam "platform") (imageBuildParamsPlatform params)
             , maybe [] (queryParam "target") (imageBuildParamsTarget params)
-            , maybe [] (queryParam "outputs") (imageBuildParamsOutputs params)
+            , maybe [] (jsonQueryParam "outputs") (imageBuildParamsOutputs params)
             , maybe [] (queryParam "version") (imageBuildParamsVersion params)
             ]
       , reqHeaders =
           concat
             [ maybe [] (headerParam "Content-type") (imageBuildParamsContentType params)
-            , maybe [] (headerParam "X-Registry-Config") (imageBuildParamsXRegistryConfig params)
+            , maybe [] (authHeaderParam "X-Registry-Config") (imageBuildParamsXRegistryConfig params)
             ]
       , reqBody = rawBody <$> body
       }
@@ -1717,7 +1717,7 @@ data ImageCreateParams = ImageCreateParams
     --
     -- Refer to the [authentication section](\#section\/Authentication) for
     -- details.
-    imageCreateParamsXRegistryAuth :: Maybe Text
+    imageCreateParamsXRegistryAuth :: Maybe AuthConfig
   , -- | Apply \`Dockerfile\` instructions to the image that is created,
     -- for example: \`changes=ENV DEBUG=true\`.
     -- Note that \`ENV DEBUG=true\` should be URI component encoded.
@@ -1789,7 +1789,7 @@ imageCreate client body params k =
             ]
       , reqHeaders =
           concat
-            [ maybe [] (headerParam "X-Registry-Auth") (imageCreateParamsXRegistryAuth params)
+            [ maybe [] (authHeaderParam "X-Registry-Auth") (imageCreateParamsXRegistryAuth params)
             ]
       , reqBody = rawBody <$> body
       }
@@ -2020,7 +2020,7 @@ imageList client params =
       , reqQuery =
           concat
             [ maybe [] (queryParam "all") (imageListParamsAll params)
-            , maybe [] (queryParam "filters") (imageListParamsFilters params)
+            , maybe [] (jsonQueryParam "filters") (imageListParamsFilters params)
             , maybe [] (queryParam "shared-size") (imageListParamsSharedSize params)
             , maybe [] (queryParam "digests") (imageListParamsDigests params)
             ]
@@ -2105,7 +2105,7 @@ imagePrune client params =
       , reqPath = ["images", "prune"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (imagePruneParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (imagePruneParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -2121,12 +2121,12 @@ data ImagePushParams = ImagePushParams
     --
     -- Refer to the [authentication section](\#section\/Authentication) for
     -- details.
-    imagePushParamsXRegistryAuth :: Text
+    imagePushParamsXRegistryAuth :: AuthConfig
   }
   deriving (Eq, Show, Generic)
 
 -- | A 'ImagePushParams' with the required fields given and the others 'Nothing'.
-mkImagePushParams :: Text -> ImagePushParams
+mkImagePushParams :: AuthConfig -> ImagePushParams
 mkImagePushParams x1 =
   ImagePushParams
     { imagePushParamsTag = Nothing
@@ -2170,7 +2170,7 @@ imagePush client p1 params k =
             ]
       , reqHeaders =
           concat
-            [ headerParam "X-Registry-Auth" (imagePushParamsXRegistryAuth params)
+            [ authHeaderParam "X-Registry-Auth" (imagePushParamsXRegistryAuth params)
             ]
       , reqBody = Nothing
       }
@@ -2222,7 +2222,7 @@ imageSearch client params =
           concat
             [ queryParam "term" (imageSearchParamsTerm params)
             , maybe [] (queryParam "limit") (imageSearchParamsLimit params)
-            , maybe [] (queryParam "filters") (imageSearchParamsFilters params)
+            , maybe [] (jsonQueryParam "filters") (imageSearchParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -2439,7 +2439,7 @@ networkList client params =
       , reqPath = ["networks"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (networkListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (networkListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -2477,7 +2477,7 @@ networkPrune client params =
       , reqPath = ["networks", "prune"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (networkPruneParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (networkPruneParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -2573,7 +2573,7 @@ nodeList client params =
       , reqPath = ["nodes"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (nodeListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (nodeListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -2821,7 +2821,7 @@ pluginList client params =
       , reqPath = ["plugins"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (pluginListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (pluginListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -2842,7 +2842,7 @@ data PluginPullParams = PluginPullParams
     --
     -- Refer to the [authentication section](\#section\/Authentication) for
     -- details.
-    pluginPullParamsXRegistryAuth :: Maybe Text
+    pluginPullParamsXRegistryAuth :: Maybe AuthConfig
   }
   deriving (Eq, Show, Generic)
 
@@ -2880,7 +2880,7 @@ pluginPull client body params k =
             ]
       , reqHeaders =
           concat
-            [ maybe [] (headerParam "X-Registry-Auth") (pluginPullParamsXRegistryAuth params)
+            [ maybe [] (authHeaderParam "X-Registry-Auth") (pluginPullParamsXRegistryAuth params)
             ]
       , reqBody = jsonBody <$> body
       }
@@ -2941,7 +2941,7 @@ data PluginUpgradeParams = PluginUpgradeParams
     --
     -- Refer to the [authentication section](\#section\/Authentication) for
     -- details.
-    pluginUpgradeParamsXRegistryAuth :: Maybe Text
+    pluginUpgradeParamsXRegistryAuth :: Maybe AuthConfig
   }
   deriving (Eq, Show, Generic)
 
@@ -2977,7 +2977,7 @@ pluginUpgrade client p1 body params k =
             ]
       , reqHeaders =
           concat
-            [ maybe [] (headerParam "X-Registry-Auth") (pluginUpgradeParamsXRegistryAuth params)
+            [ maybe [] (authHeaderParam "X-Registry-Auth") (pluginUpgradeParamsXRegistryAuth params)
             ]
       , reqBody = jsonBody <$> body
       }
@@ -3127,7 +3127,7 @@ secretList client params =
       , reqPath = ["secrets"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (secretListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (secretListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -3181,7 +3181,7 @@ data ServiceCreateParams = ServiceCreateParams
     --
     -- Refer to the [authentication section](\#section\/Authentication) for
     -- details.
-    serviceCreateParamsXRegistryAuth :: Maybe Text
+    serviceCreateParamsXRegistryAuth :: Maybe AuthConfig
   }
   deriving (Eq, Show, Generic)
 
@@ -3208,7 +3208,7 @@ serviceCreate client body params =
       , reqQuery = []
       , reqHeaders =
           concat
-            [ maybe [] (headerParam "X-Registry-Auth") (serviceCreateParamsXRegistryAuth params)
+            [ maybe [] (authHeaderParam "X-Registry-Auth") (serviceCreateParamsXRegistryAuth params)
             ]
       , reqBody = Just (jsonBody body)
       }
@@ -3306,7 +3306,7 @@ serviceList client params =
       , reqPath = ["services"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (serviceListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (serviceListParamsFilters params)
             , maybe [] (queryParam "status") (serviceListParamsStatus params)
             ]
       , reqHeaders = []
@@ -3403,7 +3403,7 @@ data ServiceUpdateParams = ServiceUpdateParams
     --
     -- Refer to the [authentication section](\#section\/Authentication) for
     -- details.
-    serviceUpdateParamsXRegistryAuth :: Maybe Text
+    serviceUpdateParamsXRegistryAuth :: Maybe AuthConfig
   }
   deriving (Eq, Show, Generic)
 
@@ -3440,7 +3440,7 @@ serviceUpdate client p1 body params =
             ]
       , reqHeaders =
           concat
-            [ maybe [] (headerParam "X-Registry-Auth") (serviceUpdateParamsXRegistryAuth params)
+            [ maybe [] (authHeaderParam "X-Registry-Auth") (serviceUpdateParamsXRegistryAuth params)
             ]
       , reqBody = Just (jsonBody body)
       }
@@ -3743,7 +3743,7 @@ systemEvents client params k =
           concat
             [ maybe [] (queryParam "since") (systemEventsParamsSince params)
             , maybe [] (queryParam "until") (systemEventsParamsUntil params)
-            , maybe [] (queryParam "filters") (systemEventsParamsFilters params)
+            , maybe [] (jsonQueryParam "filters") (systemEventsParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -3878,7 +3878,7 @@ taskList client params =
       , reqPath = ["tasks"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (taskListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (taskListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -4066,7 +4066,7 @@ volumeList client params =
       , reqPath = ["volumes"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (volumeListParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (volumeListParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
@@ -4104,7 +4104,7 @@ volumePrune client params =
       , reqPath = ["volumes", "prune"]
       , reqQuery =
           concat
-            [ maybe [] (queryParam "filters") (volumePruneParamsFilters params)
+            [ maybe [] (jsonQueryParam "filters") (volumePruneParamsFilters params)
             ]
       , reqHeaders = []
       , reqBody = Nothing
