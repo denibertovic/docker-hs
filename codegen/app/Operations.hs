@@ -284,7 +284,7 @@ renderOp o =
       | otherwise = []
     bodyArg b =
       haddock "  " (bodyDoc b)
-        <> ["  " <> (if bodyRequired b then id else ("Maybe " <>) . paren) (maybe "RequestBody" renderTy (bodyTy b)) <> " ->"]
+        <> ["  " <> (if bodyRequired b then id else ("Maybe " <>) . paren) (maybe "Body" renderTy (bodyTy b)) <> " ->"]
     paren t = if " " `T.isInfixOf` t then "(" <> t <> ")" else t
     bodyExpr b =
       let enc = maybe "rawBody" (const "jsonBody") (bodyTy b)
@@ -298,9 +298,9 @@ renderOp o =
       RMaybeJson t -> ("requestMaybeJson", ["  IO (Maybe " <> paren (renderTy t) <> ")"])
       RUnit -> ("requestUnit", ["  IO ()"])
       RText -> ("requestText", ["  IO Text"])
-      RHeaders -> ("requestHeadersOnly", ["  -- | The headers of the answer.", "  IO ResponseHeaders"])
-      RTextHeaders -> ("requestTextHeaders", ["  -- | The answer, and its headers.", "  IO (Text, ResponseHeaders)"])
-      RStream -> ("requestStream", ["  -- | Given the status and headers of the answer, and its body to read.", "  (Response BodyReader -> IO a) ->", "  IO a"])
+      RHeaders -> ("requestHeadersOnly", ["  -- | The headers of the answer.", "  IO Headers"])
+      RTextHeaders -> ("requestTextHeaders", ["  -- | The answer, and its headers.", "  IO (Text, Headers)"])
+      RStream -> ("requestStream", ["  -- | Given the status and headers of the answer, and its body to read.", "  (StreamResponse -> IO a) ->", "  IO a"])
 
 renderOperationsModule :: Text -> Text -> [Op] -> Text
 renderOperationsModule version source ops =
@@ -308,6 +308,7 @@ renderOperationsModule version source ops =
     generatedHeader source
       <> [ "{-# LANGUAGE DeriveGeneric #-}",
            "{-# LANGUAGE OverloadedStrings #-}",
+           "{-# LANGUAGE StrictData #-}",
            "{-# OPTIONS_GHC -Wno-unused-imports #-}",
            "",
            "-- | Every operation of the Docker Engine API " <> version <> " as a function,",
@@ -326,8 +327,6 @@ renderOperationsModule version source ops =
            "import Data.Map.Strict (Map)",
            "import Data.Text (Text)",
            "import GHC.Generics (Generic)",
-           "import Network.HTTP.Client (BodyReader, RequestBody, Response)",
-           "import Network.HTTP.Types (ResponseHeaders)",
            "",
            "import Docker.Engine.Client",
            "import Docker.Engine.Internal",

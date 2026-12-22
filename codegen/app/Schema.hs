@@ -315,7 +315,7 @@ checkNames decls others = do
           <> concat
           [ case d of
               Record _ fs -> n : ("mk" <> n) : map fieldName fs
-              Enum _ cs -> (n <> "Other") : map fst cs
+              Enum _ cs -> (n <> "Other") : enumToText n : enumFromText n : map fst cs
               Synonym _ _ -> []
             | (n, d) <- Map.toList decls
           ]
@@ -377,13 +377,26 @@ renderDecl name = \case
     haddock "" doc
       <> ["data " <> name]
       <> zipWith (\i (c, _) -> "  " <> (if i == (0 :: Int) then "= " else "| ") <> c) [0 ..] cs
-      <> ["  | -- | A value this version of the API does not list.", "    " <> name <> "Other Text", "  deriving (Eq, Show, Generic)", ""]
-      <> ["instance FromJSON " <> name <> " where", "  parseJSON = withText " <> quote name <> " $ \\t -> pure $ case t of"]
-      <> ["    " <> quote v <> " -> " <> c | (c, v) <- cs]
-      <> ["    other -> " <> name <> "Other other", ""]
-      <> ["instance ToJSON " <> name <> " where", "  toJSON x = String $ case x of"]
-      <> ["    " <> c <> " -> " <> quote v | (c, v) <- cs]
-      <> ["    " <> name <> "Other other -> other"]
+      <> [ "  | -- | A value this version of the API does not list. Built with",
+           "    -- '" <> fromText <> "', it is never one that it does, and '==' compares",
+           "    -- the values' text, so that one built directly equals the listed",
+           "    -- constructor.",
+           "    " <> name <> "Other Text",
+           "  deriving (Show, Generic)",
+           ""
+         ]
+      <> ["instance Eq " <> name <> " where", "  a == b = " <> toText <> " a == " <> toText <> " b", ""]
+      <> ["-- | The value as the API writes it.", toText <> " :: " <> name <> " -> Text", toText <> " x = case x of"]
+      <> ["  " <> c <> " -> " <> quote v | (c, v) <- cs]
+      <> ["  " <> name <> "Other other -> other", ""]
+      <> ["-- | The value the API writes as the text, '" <> name <> "Other' if it is not listed.", fromText <> " :: Text -> " <> name, fromText <> " t = case t of"]
+      <> ["  " <> quote v <> " -> " <> c | (c, v) <- cs]
+      <> ["  other -> " <> name <> "Other other", ""]
+      <> ["instance FromJSON " <> name <> " where", "  parseJSON = withText " <> quote name <> " (pure . " <> fromText <> ")", ""]
+      <> ["instance ToJSON " <> name <> " where", "  toJSON = String . " <> toText]
+    where
+      toText = enumToText name
+      fromText = enumFromText name
   Record doc fs ->
     renderRecord name doc fs
       <> ["instance FromJSON " <> name <> " where", "  parseJSON = withObject " <> quote name <> " $ \\o ->", "    " <> name]
@@ -435,6 +448,11 @@ renderRecord name doc fs =
             [] -> [lead <> fieldName f <> " :: " <> renderTy (fieldTy f)]
             (d : ds) -> [lead <> T.stripStart d] <> ds <> ["    " <> fieldName f <> " :: " <> renderTy (fieldTy f)]
 
+-- | The names of an enum's conversions to and from text.
+enumToText, enumFromText :: Text -> Text
+enumToText n = lowerFirst n <> "ToText"
+enumFromText n = lowerFirst n <> "FromText"
+
 quote :: Text -> Text
 quote t = "\"" <> T.concatMap (\c -> if c `elem` ("\\\"" :: String) then T.pack ['\\', c] else T.singleton c) t <> "\""
 
@@ -444,13 +462,14 @@ renderTypesModule version source decls =
     generatedHeader source
       <> [ "{-# LANGUAGE DeriveGeneric #-}",
            "{-# LANGUAGE OverloadedStrings #-}",
+           "{-# LANGUAGE StrictData #-}",
            "{-# OPTIONS_GHC -Wno-unused-imports #-}",
            "",
            "-- | The types of the Docker Engine API " <> version <> ", as its Swagger",
            "-- definition gives them. A field the definition does not require is a",
            "-- 'Maybe', and a required list or map that the daemon sends as null is",
            "-- read as empty. A string enum has a constructor for values it does not",
-           "-- list.",
+           "-- list, and conversions to and from its text. Fields are strict.",
            "module Docker.Engine.Types where",
            "",
            "import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))",

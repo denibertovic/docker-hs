@@ -6,6 +6,7 @@
 
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE StrictData #-}
 {-# OPTIONS_GHC -Wno-unused-imports #-}
 
 -- | Every operation of the Docker Engine API v1.44 as a function,
@@ -24,8 +25,6 @@ import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import GHC.Generics (Generic)
-import Network.HTTP.Client (BodyReader, RequestBody, Response)
-import Network.HTTP.Types (ResponseHeaders)
 
 import Docker.Engine.Client
 import Docker.Engine.Internal
@@ -245,7 +244,7 @@ containerArchive ::
   Text ->
   ContainerArchiveParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 containerArchive client p1 params k =
   requestStream client
@@ -288,7 +287,7 @@ containerArchiveInfo ::
   Text ->
   ContainerArchiveInfoParams ->
   -- | The headers of the answer.
-  IO ResponseHeaders
+  IO Headers
 containerArchiveInfo client p1 params =
   requestHeadersOnly client
     Req
@@ -444,7 +443,7 @@ containerAttach ::
   Text ->
   ContainerAttachParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 containerAttach client p1 params k =
   requestStream client
@@ -622,7 +621,7 @@ containerExport ::
   -- | id: ID or name of the container
   Text ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 containerExport client p1 k =
   requestStream client
@@ -833,7 +832,7 @@ containerLogs ::
   Text ->
   ContainerLogsParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 containerLogs client p1 params k =
   requestStream client
@@ -1130,7 +1129,7 @@ containerStats ::
   Text ->
   ContainerStatsParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 containerStats client p1 params k =
   requestStream client
@@ -1404,7 +1403,7 @@ execStart ::
   Text ->
   Maybe ExecStartConfig ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 execStart client p1 body k =
   requestStream client
@@ -1594,10 +1593,10 @@ mkImageBuildParams =
 imageBuild ::
   Client ->
   -- | A tar archive compressed with one of the following algorithms: identity (no compression), gzip, bzip2, xz.
-  Maybe RequestBody ->
+  Maybe Body ->
   ImageBuildParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 imageBuild client body params k =
   requestStream client
@@ -1767,10 +1766,10 @@ mkImageCreateParams =
 imageCreate ::
   Client ->
   -- | Image content if the value \`-\` has been specified in fromSrc query parameter
-  Maybe RequestBody ->
+  Maybe Body ->
   ImageCreateParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 imageCreate client body params k =
   requestStream client
@@ -1869,7 +1868,7 @@ imageGet ::
   -- | name: Image name or ID
   Text ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 imageGet client p1 k =
   requestStream client
@@ -1914,7 +1913,7 @@ imageGetAll ::
   Client ->
   ImageGetAllParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 imageGetAll client params k =
   requestStream client
@@ -2052,10 +2051,10 @@ mkImageLoadParams =
 imageLoad ::
   Client ->
   -- | Tar archive containing images
-  Maybe RequestBody ->
+  Maybe Body ->
   ImageLoadParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 imageLoad client body params k =
   requestStream client
@@ -2157,7 +2156,7 @@ imagePush ::
   Text ->
   ImagePushParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 imagePush client p1 params k =
   requestStream client
@@ -2638,7 +2637,7 @@ mkPluginCreateParams x1 =
 pluginCreate ::
   Client ->
   -- | Path to tar containing plugin rootfs and manifest
-  Maybe RequestBody ->
+  Maybe Body ->
   PluginCreateParams ->
   IO ()
 pluginCreate client body params =
@@ -2866,7 +2865,7 @@ pluginPull ::
   Maybe [PluginPrivilege] ->
   PluginPullParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 pluginPull client body params k =
   requestStream client
@@ -2897,7 +2896,7 @@ pluginPush ::
   -- default if omitted.
   Text ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 pluginPush client p1 k =
   requestStream client
@@ -2964,7 +2963,7 @@ pluginUpgrade ::
   Maybe [PluginPrivilege] ->
   PluginUpgradeParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 pluginUpgrade client p1 body params k =
   requestStream client
@@ -3020,7 +3019,7 @@ putContainerArchive ::
   -- | The input stream must be a tar archive compressed with one of the
   -- following algorithms: \`identity\` (no compression), \`gzip\`, \`bzip2\`,
   -- or \`xz\`.
-  RequestBody ->
+  Body ->
   PutContainerArchiveParams ->
   IO ()
 putContainerArchive client p1 body params =
@@ -3361,7 +3360,7 @@ serviceLogs ::
   Text ->
   ServiceLogsParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 serviceLogs client p1 params k =
   requestStream client
@@ -3732,7 +3731,7 @@ systemEvents ::
   Client ->
   SystemEventsParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 systemEvents client params k =
   requestStream client
@@ -3774,7 +3773,7 @@ systemInfo client =
 systemPing ::
   Client ->
   -- | The answer, and its headers.
-  IO (Text, ResponseHeaders)
+  IO (Text, Headers)
 systemPing client =
   requestTextHeaders client
     Req
@@ -3793,7 +3792,7 @@ systemPing client =
 systemPingHead ::
   Client ->
   -- | The answer, and its headers.
-  IO (Text, ResponseHeaders)
+  IO (Text, Headers)
 systemPingHead client =
   requestTextHeaders client
     Req
@@ -3932,7 +3931,7 @@ taskLogs ::
   Text ->
   TaskLogsParams ->
   -- | Given the status and headers of the answer, and its body to read.
-  (Response BodyReader -> IO a) ->
+  (StreamResponse -> IO a) ->
   IO a
 taskLogs client p1 params k =
   requestStream client

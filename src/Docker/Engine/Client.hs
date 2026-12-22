@@ -1,4 +1,5 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings   #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- | A connection to a Docker daemon.
 --
@@ -9,11 +10,14 @@
 -- runs; bound them with "System.Timeout" where that matters.
 module Docker.Engine.Client
   ( -- * Clients
-    Client (..),
+    Client,
     unixClient,
     httpClient,
     clientWithManager,
     clientFromEnv,
+    clientBaseUrl,
+    clientApiVersion,
+    withApiVersion,
     defaultSocket,
     defaultApiVersion,
 
@@ -21,39 +25,60 @@ module Docker.Engine.Client
     Endpoint (..),
     endpointFromEnv,
 
+    -- * Uploads
+    Body,
+    bodyBytes,
+    bodyFile,
+    bodyStream,
+    bodyChunked,
+
+    -- * Streamed answers
+    StreamResponse,
+    streamStatus,
+    streamHeaders,
+    streamRead,
+    Headers,
+
     -- * Errors
     DockerError (..),
+    dockerErrorStatus,
   )
 where
 
-import           Control.Exception            (Exception, bracketOnError,
-                                               throwIO)
-import           Data.List                    (isPrefixOf)
-import           Data.Maybe                   (fromMaybe)
-import           Data.Text                    (Text)
-import qualified Data.Text                    as T
-import           Network.HTTP.Client          (HttpException, Manager,
-                                               defaultManagerSettings,
-                                               managerRawConnection, newManager)
-import           Network.HTTP.Client.Internal (makeConnection)
-import qualified Network.Socket               as S
-import qualified Network.Socket.ByteString    as SBS
-import           System.Environment           (lookupEnv)
+import           Control.Exception         (bracketOnError, throwIO, try)
+import           Data.ByteString           (ByteString)
+import qualified Data.ByteString.Lazy      as BL
+import           Data.Int                  (Int64)
+import           Data.List                 (isPrefixOf)
+import           Data.Maybe                (fromMaybe)
+import           Data.Text                 (Text)
+import qualified Data.Text                 as T
+import           Network.HTTP.Client       (HttpException, Manager,
+                                            RequestBody (..),
+                                            defaultManagerSettings,
+                                            managerRawConnection, newManager,
+                                            parseRequest, path, queryString,
+                                            socketConnection, streamFile)
+import qualified Network.Socket            as S
+import           System.Environment        (lookupEnv)
 
--- | A daemon to talk to: how to reach it, and the API version to ask for.
-data Client = Client
-  { -- | The manager every request goes through.
-    clientManager    :: Manager
-    -- | The scheme and authority of request URLs, as @http://localhost:2375@.
-    -- Over a unix socket it only names the host header.
-  , clientBaseUrl    :: String
-    -- | The API version every path starts with, as @v1.44@. The types of
-    -- "Docker.Engine.Types" are those of 'defaultApiVersion'.
-  , clientApiVersion :: Text
-  }
+import           Docker.Engine.Core
 
-instance Show Client where
-  show c = "Client " <> show (clientBaseUrl c) <> " " <> show (clientApiVersion c)
+-- | The scheme and authority of request URLs, as @http://localhost:2375@.
+-- Over a unix socket it only names the host header.
+clientBaseUrl :: Client -> String
+clientBaseUrl = coreBaseUrl
+
+-- | The API version every path starts with, as @v1.44@. The types of
+-- "Docker.Engine.Types" are those of 'defaultApiVersion'.
+clientApiVersion :: Client -> Text
+clientApiVersion = coreApiVersion
+
+-- | The client, asking for another API version, as @v1.45@. A version
+-- other than 'defaultApiVersion' may answer with what the types do not
+-- expect.
+withApiVersion :: Text -> Client -> Client
+withApiVersion v c = c {coreApiVersion = v}
 
 -- | The API version the generated types and operations are for.
 defaultApiVersion :: Text
@@ -63,31 +88,57 @@ defaultApiVersion = "v1.44"
 defaultSocket :: FilePath
 defaultSocket = "/var/run/docker.sock"
 
--- | A client of the daemon listening on a unix socket.
+-- | A client of the daemon listening on a unix socket. The socket is
+-- opened for each connection, so this does not fail if it is missing.
 unixClient :: FilePath -> IO Client
 unixClient socket = do
   mgr <- newManager defaultManagerSettings {managerRawConnection = pure (\_ _ _ -> connect)}
-  pure (Client mgr "http://docker" defaultApiVersion)
+  clientWithManager mgr "http://docker"
   where
     connect =
       bracketOnError (S.socket S.AF_UNIX S.Stream S.defaultProtocol) S.close $ \s -> do
         S.connect s (S.SockAddrUnix socket)
-        makeConnection (SBS.recv s 32768) (SBS.sendAll s) (S.close s)
+        socketConnection s 32768
 
 -- | A client of the daemon at a plain HTTP URL, as @http://localhost:2375@.
--- For TLS, give a manager that has it to 'clientWithManager'.
+-- For TLS, give a manager that has it to 'clientWithManager'. A URL that
+-- does not parse, or has a path or query, throws a 'DockerConfigError'.
 httpClient :: String -> IO Client
 httpClient url = do
   mgr <- newManager defaultManagerSettings
-  pure (clientWithManager mgr url)
+  clientWithManager mgr url
 
 -- | A client that makes its connections with the given manager, as one
--- with TLS settings, to the daemon at the URL.
-clientWithManager :: Manager -> String -> Client
-clientWithManager mgr url = Client mgr (stripSlash url) defaultApiVersion
+-- with TLS settings, to the daemon at the URL. A URL that does not parse,
+-- or has a path or query, throws a 'DockerConfigError'.
+clientWithManager :: Manager -> String -> IO Client
+clientWithManager mgr url = do
+  parsed <- try (parseRequest base)
+  case parsed of
+    Left (e :: HttpException) -> bad (show e)
+    Right req
+      | path req `notElem` ["", "/"] || queryString req /= "" -> bad "it has a path or query"
+      | otherwise -> pure (Client mgr req base defaultApiVersion)
   where
-    stripSlash = reverse . dropWhile (== '/') . reverse
+    base = reverse (dropWhile (== '/') (reverse url))
+    bad why = throwIO (DockerConfigError ("the daemon's URL " <> show url <> " is not one: " <> why))
 
+-- | A body of bytes in memory.
+bodyBytes :: BL.ByteString -> Body
+bodyBytes = Body . RequestBodyLBS
+
+-- | The bytes of a file, read as they are sent.
+bodyFile :: FilePath -> IO Body
+bodyFile f = Body <$> streamFile f
+
+-- | A body of the given length, written by giving the action a reader of
+-- its chunks, which gives an empty one at its end.
+bodyStream :: Int64 -> ((IO ByteString -> IO ()) -> IO ()) -> Body
+bodyStream n give = Body (RequestBodyStream n give)
+
+-- | A body of unknown length, sent chunked, as 'bodyStream' writes it.
+bodyChunked :: ((IO ByteString -> IO ()) -> IO ()) -> Body
+bodyChunked give = Body (RequestBodyStreamChunked give)
 -- | Where the environment says the daemon is.
 data Endpoint
   = UnixSocket FilePath
@@ -124,30 +175,8 @@ clientFromEnv = do
     Http url -> httpClient url
   version <- lookupEnv "DOCKER_API_VERSION"
   pure $ case version of
-    Just v@(_ : _) -> client {clientApiVersion = T.pack ('v' : fromMaybe v (dropV v))}
+    Just v@(_ : _) -> withApiVersion (T.pack ('v' : fromMaybe v (dropV v))) client
     _ -> client
   where
     dropV ('v' : rest) = Just rest
     dropV _ = Nothing
-
--- | Every way a request fails, but for exceptions of the caller's own.
--- A pull or build that fails while streaming answers 200: see
--- 'Docker.Engine.Stream.progressError'.
-data DockerError
-  = -- | The daemon answered with this status and message.
-    DockerError
-      { dockerErrorStatus  :: Int
-      , dockerErrorMessage :: Text
-      }
-  | -- | The answer did not decode as the type the spec gives it.
-    DockerDecodeError
-      { dockerDecodeTarget :: String
-      , dockerDecodeReason :: String
-      }
-  | -- | The daemon could not be reached, or the connection broke.
-    DockerConnectionError HttpException
-  | -- | The client could not be set up as asked, as from the environment.
-    DockerConfigError String
-  deriving (Show)
-
-instance Exception DockerError

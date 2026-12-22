@@ -6,13 +6,14 @@
 
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE StrictData #-}
 {-# OPTIONS_GHC -Wno-unused-imports #-}
 
 -- | The types of the Docker Engine API v1.44, as its Swagger
 -- definition gives them. A field the definition does not require is a
 -- 'Maybe', and a required list or map that the daemon sends as null is
 -- read as empty. A string enum has a constructor for values it does not
--- list.
+-- list, and conversions to and from its text. Fields are strict.
 module Docker.Engine.Types where
 
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withText, (.!=), (.:), (.:?), (.=))
@@ -173,29 +174,43 @@ data BuildCacheType
   | BuildCacheTypeSourceGitCheckout
   | BuildCacheTypeExecCachemount
   | BuildCacheTypeRegular
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'buildCacheTypeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     BuildCacheTypeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq BuildCacheType where
+  a == b = buildCacheTypeToText a == buildCacheTypeToText b
+
+-- | The value as the API writes it.
+buildCacheTypeToText :: BuildCacheType -> Text
+buildCacheTypeToText x = case x of
+  BuildCacheTypeInternal -> "internal"
+  BuildCacheTypeFrontend -> "frontend"
+  BuildCacheTypeSourceLocal -> "source.local"
+  BuildCacheTypeSourceGitCheckout -> "source.git.checkout"
+  BuildCacheTypeExecCachemount -> "exec.cachemount"
+  BuildCacheTypeRegular -> "regular"
+  BuildCacheTypeOther other -> other
+
+-- | The value the API writes as the text, 'BuildCacheTypeOther' if it is not listed.
+buildCacheTypeFromText :: Text -> BuildCacheType
+buildCacheTypeFromText t = case t of
+  "internal" -> BuildCacheTypeInternal
+  "frontend" -> BuildCacheTypeFrontend
+  "source.local" -> BuildCacheTypeSourceLocal
+  "source.git.checkout" -> BuildCacheTypeSourceGitCheckout
+  "exec.cachemount" -> BuildCacheTypeExecCachemount
+  "regular" -> BuildCacheTypeRegular
+  other -> BuildCacheTypeOther other
 
 instance FromJSON BuildCacheType where
-  parseJSON = withText "BuildCacheType" $ \t -> pure $ case t of
-    "internal" -> BuildCacheTypeInternal
-    "frontend" -> BuildCacheTypeFrontend
-    "source.local" -> BuildCacheTypeSourceLocal
-    "source.git.checkout" -> BuildCacheTypeSourceGitCheckout
-    "exec.cachemount" -> BuildCacheTypeExecCachemount
-    "regular" -> BuildCacheTypeRegular
-    other -> BuildCacheTypeOther other
+  parseJSON = withText "BuildCacheType" (pure . buildCacheTypeFromText)
 
 instance ToJSON BuildCacheType where
-  toJSON x = String $ case x of
-    BuildCacheTypeInternal -> "internal"
-    BuildCacheTypeFrontend -> "frontend"
-    BuildCacheTypeSourceLocal -> "source.local"
-    BuildCacheTypeSourceGitCheckout -> "source.git.checkout"
-    BuildCacheTypeExecCachemount -> "exec.cachemount"
-    BuildCacheTypeRegular -> "regular"
-    BuildCacheTypeOther other -> other
+  toJSON = String . buildCacheTypeToText
 
 data BuildInfo = BuildInfo
   { buildInfoAux :: Maybe ImageID
@@ -515,25 +530,39 @@ data ClusterVolumePublishStatusItemState
   | ClusterVolumePublishStatusItemStatePublished
   | ClusterVolumePublishStatusItemStatePendingNodeUnpublish
   | ClusterVolumePublishStatusItemStatePendingControllerUnpublish
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'clusterVolumePublishStatusItemStateFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ClusterVolumePublishStatusItemStateOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ClusterVolumePublishStatusItemState where
+  a == b = clusterVolumePublishStatusItemStateToText a == clusterVolumePublishStatusItemStateToText b
+
+-- | The value as the API writes it.
+clusterVolumePublishStatusItemStateToText :: ClusterVolumePublishStatusItemState -> Text
+clusterVolumePublishStatusItemStateToText x = case x of
+  ClusterVolumePublishStatusItemStatePendingPublish -> "pending-publish"
+  ClusterVolumePublishStatusItemStatePublished -> "published"
+  ClusterVolumePublishStatusItemStatePendingNodeUnpublish -> "pending-node-unpublish"
+  ClusterVolumePublishStatusItemStatePendingControllerUnpublish -> "pending-controller-unpublish"
+  ClusterVolumePublishStatusItemStateOther other -> other
+
+-- | The value the API writes as the text, 'ClusterVolumePublishStatusItemStateOther' if it is not listed.
+clusterVolumePublishStatusItemStateFromText :: Text -> ClusterVolumePublishStatusItemState
+clusterVolumePublishStatusItemStateFromText t = case t of
+  "pending-publish" -> ClusterVolumePublishStatusItemStatePendingPublish
+  "published" -> ClusterVolumePublishStatusItemStatePublished
+  "pending-node-unpublish" -> ClusterVolumePublishStatusItemStatePendingNodeUnpublish
+  "pending-controller-unpublish" -> ClusterVolumePublishStatusItemStatePendingControllerUnpublish
+  other -> ClusterVolumePublishStatusItemStateOther other
 
 instance FromJSON ClusterVolumePublishStatusItemState where
-  parseJSON = withText "ClusterVolumePublishStatusItemState" $ \t -> pure $ case t of
-    "pending-publish" -> ClusterVolumePublishStatusItemStatePendingPublish
-    "published" -> ClusterVolumePublishStatusItemStatePublished
-    "pending-node-unpublish" -> ClusterVolumePublishStatusItemStatePendingNodeUnpublish
-    "pending-controller-unpublish" -> ClusterVolumePublishStatusItemStatePendingControllerUnpublish
-    other -> ClusterVolumePublishStatusItemStateOther other
+  parseJSON = withText "ClusterVolumePublishStatusItemState" (pure . clusterVolumePublishStatusItemStateFromText)
 
 instance ToJSON ClusterVolumePublishStatusItemState where
-  toJSON x = String $ case x of
-    ClusterVolumePublishStatusItemStatePendingPublish -> "pending-publish"
-    ClusterVolumePublishStatusItemStatePublished -> "published"
-    ClusterVolumePublishStatusItemStatePendingNodeUnpublish -> "pending-node-unpublish"
-    ClusterVolumePublishStatusItemStatePendingControllerUnpublish -> "pending-controller-unpublish"
-    ClusterVolumePublishStatusItemStateOther other -> other
+  toJSON = String . clusterVolumePublishStatusItemStateToText
 
 -- | Cluster-specific options used to create the volume.
 data ClusterVolumeSpec = ClusterVolumeSpec
@@ -704,23 +733,37 @@ data ClusterVolumeSpecAccessModeAvailability
   = ClusterVolumeSpecAccessModeAvailabilityActive
   | ClusterVolumeSpecAccessModeAvailabilityPause
   | ClusterVolumeSpecAccessModeAvailabilityDrain
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'clusterVolumeSpecAccessModeAvailabilityFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ClusterVolumeSpecAccessModeAvailabilityOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ClusterVolumeSpecAccessModeAvailability where
+  a == b = clusterVolumeSpecAccessModeAvailabilityToText a == clusterVolumeSpecAccessModeAvailabilityToText b
+
+-- | The value as the API writes it.
+clusterVolumeSpecAccessModeAvailabilityToText :: ClusterVolumeSpecAccessModeAvailability -> Text
+clusterVolumeSpecAccessModeAvailabilityToText x = case x of
+  ClusterVolumeSpecAccessModeAvailabilityActive -> "active"
+  ClusterVolumeSpecAccessModeAvailabilityPause -> "pause"
+  ClusterVolumeSpecAccessModeAvailabilityDrain -> "drain"
+  ClusterVolumeSpecAccessModeAvailabilityOther other -> other
+
+-- | The value the API writes as the text, 'ClusterVolumeSpecAccessModeAvailabilityOther' if it is not listed.
+clusterVolumeSpecAccessModeAvailabilityFromText :: Text -> ClusterVolumeSpecAccessModeAvailability
+clusterVolumeSpecAccessModeAvailabilityFromText t = case t of
+  "active" -> ClusterVolumeSpecAccessModeAvailabilityActive
+  "pause" -> ClusterVolumeSpecAccessModeAvailabilityPause
+  "drain" -> ClusterVolumeSpecAccessModeAvailabilityDrain
+  other -> ClusterVolumeSpecAccessModeAvailabilityOther other
 
 instance FromJSON ClusterVolumeSpecAccessModeAvailability where
-  parseJSON = withText "ClusterVolumeSpecAccessModeAvailability" $ \t -> pure $ case t of
-    "active" -> ClusterVolumeSpecAccessModeAvailabilityActive
-    "pause" -> ClusterVolumeSpecAccessModeAvailabilityPause
-    "drain" -> ClusterVolumeSpecAccessModeAvailabilityDrain
-    other -> ClusterVolumeSpecAccessModeAvailabilityOther other
+  parseJSON = withText "ClusterVolumeSpecAccessModeAvailability" (pure . clusterVolumeSpecAccessModeAvailabilityFromText)
 
 instance ToJSON ClusterVolumeSpecAccessModeAvailability where
-  toJSON x = String $ case x of
-    ClusterVolumeSpecAccessModeAvailabilityActive -> "active"
-    ClusterVolumeSpecAccessModeAvailabilityPause -> "pause"
-    ClusterVolumeSpecAccessModeAvailabilityDrain -> "drain"
-    ClusterVolumeSpecAccessModeAvailabilityOther other -> other
+  toJSON = String . clusterVolumeSpecAccessModeAvailabilityToText
 
 -- | The desired capacity that the volume should be created with. If
 -- empty, the plugin will decide the capacity.
@@ -762,21 +805,35 @@ instance ToJSON ClusterVolumeSpecAccessModeCapacityRange where
 data ClusterVolumeSpecAccessModeScope
   = ClusterVolumeSpecAccessModeScopeSingle
   | ClusterVolumeSpecAccessModeScopeMulti
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'clusterVolumeSpecAccessModeScopeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ClusterVolumeSpecAccessModeScopeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ClusterVolumeSpecAccessModeScope where
+  a == b = clusterVolumeSpecAccessModeScopeToText a == clusterVolumeSpecAccessModeScopeToText b
+
+-- | The value as the API writes it.
+clusterVolumeSpecAccessModeScopeToText :: ClusterVolumeSpecAccessModeScope -> Text
+clusterVolumeSpecAccessModeScopeToText x = case x of
+  ClusterVolumeSpecAccessModeScopeSingle -> "single"
+  ClusterVolumeSpecAccessModeScopeMulti -> "multi"
+  ClusterVolumeSpecAccessModeScopeOther other -> other
+
+-- | The value the API writes as the text, 'ClusterVolumeSpecAccessModeScopeOther' if it is not listed.
+clusterVolumeSpecAccessModeScopeFromText :: Text -> ClusterVolumeSpecAccessModeScope
+clusterVolumeSpecAccessModeScopeFromText t = case t of
+  "single" -> ClusterVolumeSpecAccessModeScopeSingle
+  "multi" -> ClusterVolumeSpecAccessModeScopeMulti
+  other -> ClusterVolumeSpecAccessModeScopeOther other
 
 instance FromJSON ClusterVolumeSpecAccessModeScope where
-  parseJSON = withText "ClusterVolumeSpecAccessModeScope" $ \t -> pure $ case t of
-    "single" -> ClusterVolumeSpecAccessModeScopeSingle
-    "multi" -> ClusterVolumeSpecAccessModeScopeMulti
-    other -> ClusterVolumeSpecAccessModeScopeOther other
+  parseJSON = withText "ClusterVolumeSpecAccessModeScope" (pure . clusterVolumeSpecAccessModeScopeFromText)
 
 instance ToJSON ClusterVolumeSpecAccessModeScope where
-  toJSON x = String $ case x of
-    ClusterVolumeSpecAccessModeScopeSingle -> "single"
-    ClusterVolumeSpecAccessModeScopeMulti -> "multi"
-    ClusterVolumeSpecAccessModeScopeOther other -> other
+  toJSON = String . clusterVolumeSpecAccessModeScopeToText
 
 -- | One cluster volume secret entry. Defines a key-value pair that
 -- is passed to the plugin.
@@ -825,25 +882,39 @@ data ClusterVolumeSpecAccessModeSharing
   | ClusterVolumeSpecAccessModeSharingReadonly
   | ClusterVolumeSpecAccessModeSharingOnewriter
   | ClusterVolumeSpecAccessModeSharingAll
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'clusterVolumeSpecAccessModeSharingFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ClusterVolumeSpecAccessModeSharingOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ClusterVolumeSpecAccessModeSharing where
+  a == b = clusterVolumeSpecAccessModeSharingToText a == clusterVolumeSpecAccessModeSharingToText b
+
+-- | The value as the API writes it.
+clusterVolumeSpecAccessModeSharingToText :: ClusterVolumeSpecAccessModeSharing -> Text
+clusterVolumeSpecAccessModeSharingToText x = case x of
+  ClusterVolumeSpecAccessModeSharingNone -> "none"
+  ClusterVolumeSpecAccessModeSharingReadonly -> "readonly"
+  ClusterVolumeSpecAccessModeSharingOnewriter -> "onewriter"
+  ClusterVolumeSpecAccessModeSharingAll -> "all"
+  ClusterVolumeSpecAccessModeSharingOther other -> other
+
+-- | The value the API writes as the text, 'ClusterVolumeSpecAccessModeSharingOther' if it is not listed.
+clusterVolumeSpecAccessModeSharingFromText :: Text -> ClusterVolumeSpecAccessModeSharing
+clusterVolumeSpecAccessModeSharingFromText t = case t of
+  "none" -> ClusterVolumeSpecAccessModeSharingNone
+  "readonly" -> ClusterVolumeSpecAccessModeSharingReadonly
+  "onewriter" -> ClusterVolumeSpecAccessModeSharingOnewriter
+  "all" -> ClusterVolumeSpecAccessModeSharingAll
+  other -> ClusterVolumeSpecAccessModeSharingOther other
 
 instance FromJSON ClusterVolumeSpecAccessModeSharing where
-  parseJSON = withText "ClusterVolumeSpecAccessModeSharing" $ \t -> pure $ case t of
-    "none" -> ClusterVolumeSpecAccessModeSharingNone
-    "readonly" -> ClusterVolumeSpecAccessModeSharingReadonly
-    "onewriter" -> ClusterVolumeSpecAccessModeSharingOnewriter
-    "all" -> ClusterVolumeSpecAccessModeSharingAll
-    other -> ClusterVolumeSpecAccessModeSharingOther other
+  parseJSON = withText "ClusterVolumeSpecAccessModeSharing" (pure . clusterVolumeSpecAccessModeSharingFromText)
 
 instance ToJSON ClusterVolumeSpecAccessModeSharing where
-  toJSON x = String $ case x of
-    ClusterVolumeSpecAccessModeSharingNone -> "none"
-    ClusterVolumeSpecAccessModeSharingReadonly -> "readonly"
-    ClusterVolumeSpecAccessModeSharingOnewriter -> "onewriter"
-    ClusterVolumeSpecAccessModeSharingAll -> "all"
-    ClusterVolumeSpecAccessModeSharingOther other -> other
+  toJSON = String . clusterVolumeSpecAccessModeSharingToText
 
 -- | Commit holds the Git-commit (SHA1) that a binary was built from, as
 -- reported in the version-string of external tools, such as \`containerd\`,
@@ -1612,31 +1683,45 @@ data ContainerStateStatus
   | ContainerStateStatusRemoving
   | ContainerStateStatusExited
   | ContainerStateStatusDead
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'containerStateStatusFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ContainerStateStatusOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ContainerStateStatus where
+  a == b = containerStateStatusToText a == containerStateStatusToText b
+
+-- | The value as the API writes it.
+containerStateStatusToText :: ContainerStateStatus -> Text
+containerStateStatusToText x = case x of
+  ContainerStateStatusCreated -> "created"
+  ContainerStateStatusRunning -> "running"
+  ContainerStateStatusPaused -> "paused"
+  ContainerStateStatusRestarting -> "restarting"
+  ContainerStateStatusRemoving -> "removing"
+  ContainerStateStatusExited -> "exited"
+  ContainerStateStatusDead -> "dead"
+  ContainerStateStatusOther other -> other
+
+-- | The value the API writes as the text, 'ContainerStateStatusOther' if it is not listed.
+containerStateStatusFromText :: Text -> ContainerStateStatus
+containerStateStatusFromText t = case t of
+  "created" -> ContainerStateStatusCreated
+  "running" -> ContainerStateStatusRunning
+  "paused" -> ContainerStateStatusPaused
+  "restarting" -> ContainerStateStatusRestarting
+  "removing" -> ContainerStateStatusRemoving
+  "exited" -> ContainerStateStatusExited
+  "dead" -> ContainerStateStatusDead
+  other -> ContainerStateStatusOther other
 
 instance FromJSON ContainerStateStatus where
-  parseJSON = withText "ContainerStateStatus" $ \t -> pure $ case t of
-    "created" -> ContainerStateStatusCreated
-    "running" -> ContainerStateStatusRunning
-    "paused" -> ContainerStateStatusPaused
-    "restarting" -> ContainerStateStatusRestarting
-    "removing" -> ContainerStateStatusRemoving
-    "exited" -> ContainerStateStatusExited
-    "dead" -> ContainerStateStatusDead
-    other -> ContainerStateStatusOther other
+  parseJSON = withText "ContainerStateStatus" (pure . containerStateStatusFromText)
 
 instance ToJSON ContainerStateStatus where
-  toJSON x = String $ case x of
-    ContainerStateStatusCreated -> "created"
-    ContainerStateStatusRunning -> "running"
-    ContainerStateStatusPaused -> "paused"
-    ContainerStateStatusRestarting -> "restarting"
-    ContainerStateStatusRemoving -> "removing"
-    ContainerStateStatusExited -> "exited"
-    ContainerStateStatusDead -> "dead"
-    ContainerStateStatusOther other -> other
+  toJSON = String . containerStateStatusToText
 
 -- | represents the status of a container.
 data ContainerStatus = ContainerStatus
@@ -2425,23 +2510,37 @@ data EndpointPortConfigProtocol
   = EndpointPortConfigProtocolTcp
   | EndpointPortConfigProtocolUdp
   | EndpointPortConfigProtocolSctp
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'endpointPortConfigProtocolFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     EndpointPortConfigProtocolOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq EndpointPortConfigProtocol where
+  a == b = endpointPortConfigProtocolToText a == endpointPortConfigProtocolToText b
+
+-- | The value as the API writes it.
+endpointPortConfigProtocolToText :: EndpointPortConfigProtocol -> Text
+endpointPortConfigProtocolToText x = case x of
+  EndpointPortConfigProtocolTcp -> "tcp"
+  EndpointPortConfigProtocolUdp -> "udp"
+  EndpointPortConfigProtocolSctp -> "sctp"
+  EndpointPortConfigProtocolOther other -> other
+
+-- | The value the API writes as the text, 'EndpointPortConfigProtocolOther' if it is not listed.
+endpointPortConfigProtocolFromText :: Text -> EndpointPortConfigProtocol
+endpointPortConfigProtocolFromText t = case t of
+  "tcp" -> EndpointPortConfigProtocolTcp
+  "udp" -> EndpointPortConfigProtocolUdp
+  "sctp" -> EndpointPortConfigProtocolSctp
+  other -> EndpointPortConfigProtocolOther other
 
 instance FromJSON EndpointPortConfigProtocol where
-  parseJSON = withText "EndpointPortConfigProtocol" $ \t -> pure $ case t of
-    "tcp" -> EndpointPortConfigProtocolTcp
-    "udp" -> EndpointPortConfigProtocolUdp
-    "sctp" -> EndpointPortConfigProtocolSctp
-    other -> EndpointPortConfigProtocolOther other
+  parseJSON = withText "EndpointPortConfigProtocol" (pure . endpointPortConfigProtocolFromText)
 
 instance ToJSON EndpointPortConfigProtocol where
-  toJSON x = String $ case x of
-    EndpointPortConfigProtocolTcp -> "tcp"
-    EndpointPortConfigProtocolUdp -> "udp"
-    EndpointPortConfigProtocolSctp -> "sctp"
-    EndpointPortConfigProtocolOther other -> other
+  toJSON = String . endpointPortConfigProtocolToText
 
 -- | The mode in which port is published.
 --
@@ -2455,21 +2554,35 @@ instance ToJSON EndpointPortConfigProtocol where
 data EndpointPortConfigPublishMode
   = EndpointPortConfigPublishModeIngress
   | EndpointPortConfigPublishModeHost
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'endpointPortConfigPublishModeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     EndpointPortConfigPublishModeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq EndpointPortConfigPublishMode where
+  a == b = endpointPortConfigPublishModeToText a == endpointPortConfigPublishModeToText b
+
+-- | The value as the API writes it.
+endpointPortConfigPublishModeToText :: EndpointPortConfigPublishMode -> Text
+endpointPortConfigPublishModeToText x = case x of
+  EndpointPortConfigPublishModeIngress -> "ingress"
+  EndpointPortConfigPublishModeHost -> "host"
+  EndpointPortConfigPublishModeOther other -> other
+
+-- | The value the API writes as the text, 'EndpointPortConfigPublishModeOther' if it is not listed.
+endpointPortConfigPublishModeFromText :: Text -> EndpointPortConfigPublishMode
+endpointPortConfigPublishModeFromText t = case t of
+  "ingress" -> EndpointPortConfigPublishModeIngress
+  "host" -> EndpointPortConfigPublishModeHost
+  other -> EndpointPortConfigPublishModeOther other
 
 instance FromJSON EndpointPortConfigPublishMode where
-  parseJSON = withText "EndpointPortConfigPublishMode" $ \t -> pure $ case t of
-    "ingress" -> EndpointPortConfigPublishModeIngress
-    "host" -> EndpointPortConfigPublishModeHost
-    other -> EndpointPortConfigPublishModeOther other
+  parseJSON = withText "EndpointPortConfigPublishMode" (pure . endpointPortConfigPublishModeFromText)
 
 instance ToJSON EndpointPortConfigPublishMode where
-  toJSON x = String $ case x of
-    EndpointPortConfigPublishModeIngress -> "ingress"
-    EndpointPortConfigPublishModeHost -> "host"
-    EndpointPortConfigPublishModeOther other -> other
+  toJSON = String . endpointPortConfigPublishModeToText
 
 -- | Configuration for a network endpoint.
 data EndpointSettings = EndpointSettings
@@ -2604,21 +2717,35 @@ instance ToJSON EndpointSpec where
 data EndpointSpecMode
   = EndpointSpecModeVip
   | EndpointSpecModeDnsrr
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'endpointSpecModeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     EndpointSpecModeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq EndpointSpecMode where
+  a == b = endpointSpecModeToText a == endpointSpecModeToText b
+
+-- | The value as the API writes it.
+endpointSpecModeToText :: EndpointSpecMode -> Text
+endpointSpecModeToText x = case x of
+  EndpointSpecModeVip -> "vip"
+  EndpointSpecModeDnsrr -> "dnsrr"
+  EndpointSpecModeOther other -> other
+
+-- | The value the API writes as the text, 'EndpointSpecModeOther' if it is not listed.
+endpointSpecModeFromText :: Text -> EndpointSpecMode
+endpointSpecModeFromText t = case t of
+  "vip" -> EndpointSpecModeVip
+  "dnsrr" -> EndpointSpecModeDnsrr
+  other -> EndpointSpecModeOther other
 
 instance FromJSON EndpointSpecMode where
-  parseJSON = withText "EndpointSpecMode" $ \t -> pure $ case t of
-    "vip" -> EndpointSpecModeVip
-    "dnsrr" -> EndpointSpecModeDnsrr
-    other -> EndpointSpecModeOther other
+  parseJSON = withText "EndpointSpecMode" (pure . endpointSpecModeFromText)
 
 instance ToJSON EndpointSpecMode where
-  toJSON x = String $ case x of
-    EndpointSpecModeVip -> "vip"
-    EndpointSpecModeDnsrr -> "dnsrr"
-    EndpointSpecModeOther other -> other
+  toJSON = String . endpointSpecModeToText
 
 -- | EngineDescription provides information about an engine.
 data EngineDescription = EngineDescription
@@ -2823,21 +2950,35 @@ instance ToJSON EventMessage where
 data EventMessageScope
   = EventMessageScopeLocal
   | EventMessageScopeSwarm
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'eventMessageScopeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     EventMessageScopeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq EventMessageScope where
+  a == b = eventMessageScopeToText a == eventMessageScopeToText b
+
+-- | The value as the API writes it.
+eventMessageScopeToText :: EventMessageScope -> Text
+eventMessageScopeToText x = case x of
+  EventMessageScopeLocal -> "local"
+  EventMessageScopeSwarm -> "swarm"
+  EventMessageScopeOther other -> other
+
+-- | The value the API writes as the text, 'EventMessageScopeOther' if it is not listed.
+eventMessageScopeFromText :: Text -> EventMessageScope
+eventMessageScopeFromText t = case t of
+  "local" -> EventMessageScopeLocal
+  "swarm" -> EventMessageScopeSwarm
+  other -> EventMessageScopeOther other
 
 instance FromJSON EventMessageScope where
-  parseJSON = withText "EventMessageScope" $ \t -> pure $ case t of
-    "local" -> EventMessageScopeLocal
-    "swarm" -> EventMessageScopeSwarm
-    other -> EventMessageScopeOther other
+  parseJSON = withText "EventMessageScope" (pure . eventMessageScopeFromText)
 
 instance ToJSON EventMessageScope where
-  toJSON x = String $ case x of
-    EventMessageScopeLocal -> "local"
-    EventMessageScopeSwarm -> "swarm"
-    EventMessageScopeOther other -> other
+  toJSON = String . eventMessageScopeToText
 
 -- | The type of object emitting the event
 data EventMessageType
@@ -2852,39 +2993,53 @@ data EventMessageType
   | EventMessageTypeSecret
   | EventMessageTypeService
   | EventMessageTypeVolume
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'eventMessageTypeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     EventMessageTypeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq EventMessageType where
+  a == b = eventMessageTypeToText a == eventMessageTypeToText b
+
+-- | The value as the API writes it.
+eventMessageTypeToText :: EventMessageType -> Text
+eventMessageTypeToText x = case x of
+  EventMessageTypeBuilder -> "builder"
+  EventMessageTypeConfig -> "config"
+  EventMessageTypeContainer -> "container"
+  EventMessageTypeDaemon -> "daemon"
+  EventMessageTypeImage -> "image"
+  EventMessageTypeNetwork -> "network"
+  EventMessageTypeNode -> "node"
+  EventMessageTypePlugin -> "plugin"
+  EventMessageTypeSecret -> "secret"
+  EventMessageTypeService -> "service"
+  EventMessageTypeVolume -> "volume"
+  EventMessageTypeOther other -> other
+
+-- | The value the API writes as the text, 'EventMessageTypeOther' if it is not listed.
+eventMessageTypeFromText :: Text -> EventMessageType
+eventMessageTypeFromText t = case t of
+  "builder" -> EventMessageTypeBuilder
+  "config" -> EventMessageTypeConfig
+  "container" -> EventMessageTypeContainer
+  "daemon" -> EventMessageTypeDaemon
+  "image" -> EventMessageTypeImage
+  "network" -> EventMessageTypeNetwork
+  "node" -> EventMessageTypeNode
+  "plugin" -> EventMessageTypePlugin
+  "secret" -> EventMessageTypeSecret
+  "service" -> EventMessageTypeService
+  "volume" -> EventMessageTypeVolume
+  other -> EventMessageTypeOther other
 
 instance FromJSON EventMessageType where
-  parseJSON = withText "EventMessageType" $ \t -> pure $ case t of
-    "builder" -> EventMessageTypeBuilder
-    "config" -> EventMessageTypeConfig
-    "container" -> EventMessageTypeContainer
-    "daemon" -> EventMessageTypeDaemon
-    "image" -> EventMessageTypeImage
-    "network" -> EventMessageTypeNetwork
-    "node" -> EventMessageTypeNode
-    "plugin" -> EventMessageTypePlugin
-    "secret" -> EventMessageTypeSecret
-    "service" -> EventMessageTypeService
-    "volume" -> EventMessageTypeVolume
-    other -> EventMessageTypeOther other
+  parseJSON = withText "EventMessageType" (pure . eventMessageTypeFromText)
 
 instance ToJSON EventMessageType where
-  toJSON x = String $ case x of
-    EventMessageTypeBuilder -> "builder"
-    EventMessageTypeConfig -> "config"
-    EventMessageTypeContainer -> "container"
-    EventMessageTypeDaemon -> "daemon"
-    EventMessageTypeImage -> "image"
-    EventMessageTypeNetwork -> "network"
-    EventMessageTypeNode -> "node"
-    EventMessageTypePlugin -> "plugin"
-    EventMessageTypeSecret -> "secret"
-    EventMessageTypeService -> "service"
-    EventMessageTypeVolume -> "volume"
-    EventMessageTypeOther other -> other
+  toJSON = String . eventMessageTypeToText
 
 data ExecConfig = ExecConfig
   { -- | Attach to \`stderr\` of the exec command.
@@ -3343,25 +3498,39 @@ data HealthStatus
   | HealthStatusStarting
   | HealthStatusHealthy
   | HealthStatusUnhealthy
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'healthStatusFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     HealthStatusOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq HealthStatus where
+  a == b = healthStatusToText a == healthStatusToText b
+
+-- | The value as the API writes it.
+healthStatusToText :: HealthStatus -> Text
+healthStatusToText x = case x of
+  HealthStatusNone -> "none"
+  HealthStatusStarting -> "starting"
+  HealthStatusHealthy -> "healthy"
+  HealthStatusUnhealthy -> "unhealthy"
+  HealthStatusOther other -> other
+
+-- | The value the API writes as the text, 'HealthStatusOther' if it is not listed.
+healthStatusFromText :: Text -> HealthStatus
+healthStatusFromText t = case t of
+  "none" -> HealthStatusNone
+  "starting" -> HealthStatusStarting
+  "healthy" -> HealthStatusHealthy
+  "unhealthy" -> HealthStatusUnhealthy
+  other -> HealthStatusOther other
 
 instance FromJSON HealthStatus where
-  parseJSON = withText "HealthStatus" $ \t -> pure $ case t of
-    "none" -> HealthStatusNone
-    "starting" -> HealthStatusStarting
-    "healthy" -> HealthStatusHealthy
-    "unhealthy" -> HealthStatusUnhealthy
-    other -> HealthStatusOther other
+  parseJSON = withText "HealthStatus" (pure . healthStatusFromText)
 
 instance ToJSON HealthStatus where
-  toJSON x = String $ case x of
-    HealthStatusNone -> "none"
-    HealthStatusStarting -> "starting"
-    HealthStatusHealthy -> "healthy"
-    HealthStatusUnhealthy -> "unhealthy"
-    HealthStatusOther other -> other
+  toJSON = String . healthStatusToText
 
 -- | HealthcheckResult stores information about a single run of a healthcheck probe
 data HealthcheckResult = HealthcheckResult
@@ -3928,21 +4097,35 @@ instance ToJSON HostConfig where
 data HostConfigCgroupnsMode
   = HostConfigCgroupnsModePrivate
   | HostConfigCgroupnsModeHost
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'hostConfigCgroupnsModeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     HostConfigCgroupnsModeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq HostConfigCgroupnsMode where
+  a == b = hostConfigCgroupnsModeToText a == hostConfigCgroupnsModeToText b
+
+-- | The value as the API writes it.
+hostConfigCgroupnsModeToText :: HostConfigCgroupnsMode -> Text
+hostConfigCgroupnsModeToText x = case x of
+  HostConfigCgroupnsModePrivate -> "private"
+  HostConfigCgroupnsModeHost -> "host"
+  HostConfigCgroupnsModeOther other -> other
+
+-- | The value the API writes as the text, 'HostConfigCgroupnsModeOther' if it is not listed.
+hostConfigCgroupnsModeFromText :: Text -> HostConfigCgroupnsMode
+hostConfigCgroupnsModeFromText t = case t of
+  "private" -> HostConfigCgroupnsModePrivate
+  "host" -> HostConfigCgroupnsModeHost
+  other -> HostConfigCgroupnsModeOther other
 
 instance FromJSON HostConfigCgroupnsMode where
-  parseJSON = withText "HostConfigCgroupnsMode" $ \t -> pure $ case t of
-    "private" -> HostConfigCgroupnsModePrivate
-    "host" -> HostConfigCgroupnsModeHost
-    other -> HostConfigCgroupnsModeOther other
+  parseJSON = withText "HostConfigCgroupnsMode" (pure . hostConfigCgroupnsModeFromText)
 
 instance ToJSON HostConfigCgroupnsMode where
-  toJSON x = String $ case x of
-    HostConfigCgroupnsModePrivate -> "private"
-    HostConfigCgroupnsModeHost -> "host"
-    HostConfigCgroupnsModeOther other -> other
+  toJSON = String . hostConfigCgroupnsModeToText
 
 -- | Isolation technology of the container. (Windows only)
 data HostConfigIsolation
@@ -3950,25 +4133,39 @@ data HostConfigIsolation
   | HostConfigIsolationProcess
   | HostConfigIsolationHyperv
   | HostConfigIsolationEmpty
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'hostConfigIsolationFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     HostConfigIsolationOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq HostConfigIsolation where
+  a == b = hostConfigIsolationToText a == hostConfigIsolationToText b
+
+-- | The value as the API writes it.
+hostConfigIsolationToText :: HostConfigIsolation -> Text
+hostConfigIsolationToText x = case x of
+  HostConfigIsolationDefault -> "default"
+  HostConfigIsolationProcess -> "process"
+  HostConfigIsolationHyperv -> "hyperv"
+  HostConfigIsolationEmpty -> ""
+  HostConfigIsolationOther other -> other
+
+-- | The value the API writes as the text, 'HostConfigIsolationOther' if it is not listed.
+hostConfigIsolationFromText :: Text -> HostConfigIsolation
+hostConfigIsolationFromText t = case t of
+  "default" -> HostConfigIsolationDefault
+  "process" -> HostConfigIsolationProcess
+  "hyperv" -> HostConfigIsolationHyperv
+  "" -> HostConfigIsolationEmpty
+  other -> HostConfigIsolationOther other
 
 instance FromJSON HostConfigIsolation where
-  parseJSON = withText "HostConfigIsolation" $ \t -> pure $ case t of
-    "default" -> HostConfigIsolationDefault
-    "process" -> HostConfigIsolationProcess
-    "hyperv" -> HostConfigIsolationHyperv
-    "" -> HostConfigIsolationEmpty
-    other -> HostConfigIsolationOther other
+  parseJSON = withText "HostConfigIsolation" (pure . hostConfigIsolationFromText)
 
 instance ToJSON HostConfigIsolation where
-  toJSON x = String $ case x of
-    HostConfigIsolationDefault -> "default"
-    HostConfigIsolationProcess -> "process"
-    HostConfigIsolationHyperv -> "hyperv"
-    HostConfigIsolationEmpty -> ""
-    HostConfigIsolationOther other -> other
+  toJSON = String . hostConfigIsolationToText
 
 -- | The logging configuration for this container
 data HostConfigLogConfig = HostConfigLogConfig
@@ -4009,35 +4206,49 @@ data HostConfigLogConfigType
   | HostConfigLogConfigTypeSplunk
   | HostConfigLogConfigTypeEtwlogs
   | HostConfigLogConfigTypeNone
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'hostConfigLogConfigTypeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     HostConfigLogConfigTypeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq HostConfigLogConfigType where
+  a == b = hostConfigLogConfigTypeToText a == hostConfigLogConfigTypeToText b
+
+-- | The value as the API writes it.
+hostConfigLogConfigTypeToText :: HostConfigLogConfigType -> Text
+hostConfigLogConfigTypeToText x = case x of
+  HostConfigLogConfigTypeJsonFile -> "json-file"
+  HostConfigLogConfigTypeSyslog -> "syslog"
+  HostConfigLogConfigTypeJournald -> "journald"
+  HostConfigLogConfigTypeGelf -> "gelf"
+  HostConfigLogConfigTypeFluentd -> "fluentd"
+  HostConfigLogConfigTypeAwslogs -> "awslogs"
+  HostConfigLogConfigTypeSplunk -> "splunk"
+  HostConfigLogConfigTypeEtwlogs -> "etwlogs"
+  HostConfigLogConfigTypeNone -> "none"
+  HostConfigLogConfigTypeOther other -> other
+
+-- | The value the API writes as the text, 'HostConfigLogConfigTypeOther' if it is not listed.
+hostConfigLogConfigTypeFromText :: Text -> HostConfigLogConfigType
+hostConfigLogConfigTypeFromText t = case t of
+  "json-file" -> HostConfigLogConfigTypeJsonFile
+  "syslog" -> HostConfigLogConfigTypeSyslog
+  "journald" -> HostConfigLogConfigTypeJournald
+  "gelf" -> HostConfigLogConfigTypeGelf
+  "fluentd" -> HostConfigLogConfigTypeFluentd
+  "awslogs" -> HostConfigLogConfigTypeAwslogs
+  "splunk" -> HostConfigLogConfigTypeSplunk
+  "etwlogs" -> HostConfigLogConfigTypeEtwlogs
+  "none" -> HostConfigLogConfigTypeNone
+  other -> HostConfigLogConfigTypeOther other
 
 instance FromJSON HostConfigLogConfigType where
-  parseJSON = withText "HostConfigLogConfigType" $ \t -> pure $ case t of
-    "json-file" -> HostConfigLogConfigTypeJsonFile
-    "syslog" -> HostConfigLogConfigTypeSyslog
-    "journald" -> HostConfigLogConfigTypeJournald
-    "gelf" -> HostConfigLogConfigTypeGelf
-    "fluentd" -> HostConfigLogConfigTypeFluentd
-    "awslogs" -> HostConfigLogConfigTypeAwslogs
-    "splunk" -> HostConfigLogConfigTypeSplunk
-    "etwlogs" -> HostConfigLogConfigTypeEtwlogs
-    "none" -> HostConfigLogConfigTypeNone
-    other -> HostConfigLogConfigTypeOther other
+  parseJSON = withText "HostConfigLogConfigType" (pure . hostConfigLogConfigTypeFromText)
 
 instance ToJSON HostConfigLogConfigType where
-  toJSON x = String $ case x of
-    HostConfigLogConfigTypeJsonFile -> "json-file"
-    HostConfigLogConfigTypeSyslog -> "syslog"
-    HostConfigLogConfigTypeJournald -> "journald"
-    HostConfigLogConfigTypeGelf -> "gelf"
-    HostConfigLogConfigTypeFluentd -> "fluentd"
-    HostConfigLogConfigTypeAwslogs -> "awslogs"
-    HostConfigLogConfigTypeSplunk -> "splunk"
-    HostConfigLogConfigTypeEtwlogs -> "etwlogs"
-    HostConfigLogConfigTypeNone -> "none"
-    HostConfigLogConfigTypeOther other -> other
+  toJSON = String . hostConfigLogConfigTypeToText
 
 data IPAM = IPAM
   { -- | List of IPAM configuration options, specified as a map:
@@ -4952,29 +5163,43 @@ data LocalNodeState
   | LocalNodeStateActive
   | LocalNodeStateError
   | LocalNodeStateLocked
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'localNodeStateFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     LocalNodeStateOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq LocalNodeState where
+  a == b = localNodeStateToText a == localNodeStateToText b
+
+-- | The value as the API writes it.
+localNodeStateToText :: LocalNodeState -> Text
+localNodeStateToText x = case x of
+  LocalNodeStateEmpty -> ""
+  LocalNodeStateInactive -> "inactive"
+  LocalNodeStatePending -> "pending"
+  LocalNodeStateActive -> "active"
+  LocalNodeStateError -> "error"
+  LocalNodeStateLocked -> "locked"
+  LocalNodeStateOther other -> other
+
+-- | The value the API writes as the text, 'LocalNodeStateOther' if it is not listed.
+localNodeStateFromText :: Text -> LocalNodeState
+localNodeStateFromText t = case t of
+  "" -> LocalNodeStateEmpty
+  "inactive" -> LocalNodeStateInactive
+  "pending" -> LocalNodeStatePending
+  "active" -> LocalNodeStateActive
+  "error" -> LocalNodeStateError
+  "locked" -> LocalNodeStateLocked
+  other -> LocalNodeStateOther other
 
 instance FromJSON LocalNodeState where
-  parseJSON = withText "LocalNodeState" $ \t -> pure $ case t of
-    "" -> LocalNodeStateEmpty
-    "inactive" -> LocalNodeStateInactive
-    "pending" -> LocalNodeStatePending
-    "active" -> LocalNodeStateActive
-    "error" -> LocalNodeStateError
-    "locked" -> LocalNodeStateLocked
-    other -> LocalNodeStateOther other
+  parseJSON = withText "LocalNodeState" (pure . localNodeStateFromText)
 
 instance ToJSON LocalNodeState where
-  toJSON x = String $ case x of
-    LocalNodeStateEmpty -> ""
-    LocalNodeStateInactive -> "inactive"
-    LocalNodeStatePending -> "pending"
-    LocalNodeStateActive -> "active"
-    LocalNodeStateError -> "error"
-    LocalNodeStateLocked -> "locked"
-    LocalNodeStateOther other -> other
+  toJSON = String . localNodeStateToText
 
 -- | ManagerStatus represents the status of a manager.
 --
@@ -5139,29 +5364,43 @@ data MountBindOptionsPropagation
   | MountBindOptionsPropagationRshared
   | MountBindOptionsPropagationSlave
   | MountBindOptionsPropagationRslave
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'mountBindOptionsPropagationFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     MountBindOptionsPropagationOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq MountBindOptionsPropagation where
+  a == b = mountBindOptionsPropagationToText a == mountBindOptionsPropagationToText b
+
+-- | The value as the API writes it.
+mountBindOptionsPropagationToText :: MountBindOptionsPropagation -> Text
+mountBindOptionsPropagationToText x = case x of
+  MountBindOptionsPropagationPrivate -> "private"
+  MountBindOptionsPropagationRprivate -> "rprivate"
+  MountBindOptionsPropagationShared -> "shared"
+  MountBindOptionsPropagationRshared -> "rshared"
+  MountBindOptionsPropagationSlave -> "slave"
+  MountBindOptionsPropagationRslave -> "rslave"
+  MountBindOptionsPropagationOther other -> other
+
+-- | The value the API writes as the text, 'MountBindOptionsPropagationOther' if it is not listed.
+mountBindOptionsPropagationFromText :: Text -> MountBindOptionsPropagation
+mountBindOptionsPropagationFromText t = case t of
+  "private" -> MountBindOptionsPropagationPrivate
+  "rprivate" -> MountBindOptionsPropagationRprivate
+  "shared" -> MountBindOptionsPropagationShared
+  "rshared" -> MountBindOptionsPropagationRshared
+  "slave" -> MountBindOptionsPropagationSlave
+  "rslave" -> MountBindOptionsPropagationRslave
+  other -> MountBindOptionsPropagationOther other
 
 instance FromJSON MountBindOptionsPropagation where
-  parseJSON = withText "MountBindOptionsPropagation" $ \t -> pure $ case t of
-    "private" -> MountBindOptionsPropagationPrivate
-    "rprivate" -> MountBindOptionsPropagationRprivate
-    "shared" -> MountBindOptionsPropagationShared
-    "rshared" -> MountBindOptionsPropagationRshared
-    "slave" -> MountBindOptionsPropagationSlave
-    "rslave" -> MountBindOptionsPropagationRslave
-    other -> MountBindOptionsPropagationOther other
+  parseJSON = withText "MountBindOptionsPropagation" (pure . mountBindOptionsPropagationFromText)
 
 instance ToJSON MountBindOptionsPropagation where
-  toJSON x = String $ case x of
-    MountBindOptionsPropagationPrivate -> "private"
-    MountBindOptionsPropagationRprivate -> "rprivate"
-    MountBindOptionsPropagationShared -> "shared"
-    MountBindOptionsPropagationRshared -> "rshared"
-    MountBindOptionsPropagationSlave -> "slave"
-    MountBindOptionsPropagationRslave -> "rslave"
-    MountBindOptionsPropagationOther other -> other
+  toJSON = String . mountBindOptionsPropagationToText
 
 -- | MountPoint represents a mount point configuration inside the container.
 -- This is used for reporting the mountpoints in use by a container.
@@ -5289,27 +5528,41 @@ data MountType
   | MountTypeNpipe
   | MountTypeTmpfs
   | MountTypeVolume
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'mountTypeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     MountTypeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq MountType where
+  a == b = mountTypeToText a == mountTypeToText b
+
+-- | The value as the API writes it.
+mountTypeToText :: MountType -> Text
+mountTypeToText x = case x of
+  MountTypeBind -> "bind"
+  MountTypeCluster -> "cluster"
+  MountTypeNpipe -> "npipe"
+  MountTypeTmpfs -> "tmpfs"
+  MountTypeVolume -> "volume"
+  MountTypeOther other -> other
+
+-- | The value the API writes as the text, 'MountTypeOther' if it is not listed.
+mountTypeFromText :: Text -> MountType
+mountTypeFromText t = case t of
+  "bind" -> MountTypeBind
+  "cluster" -> MountTypeCluster
+  "npipe" -> MountTypeNpipe
+  "tmpfs" -> MountTypeTmpfs
+  "volume" -> MountTypeVolume
+  other -> MountTypeOther other
 
 instance FromJSON MountType where
-  parseJSON = withText "MountType" $ \t -> pure $ case t of
-    "bind" -> MountTypeBind
-    "cluster" -> MountTypeCluster
-    "npipe" -> MountTypeNpipe
-    "tmpfs" -> MountTypeTmpfs
-    "volume" -> MountTypeVolume
-    other -> MountTypeOther other
+  parseJSON = withText "MountType" (pure . mountTypeFromText)
 
 instance ToJSON MountType where
-  toJSON x = String $ case x of
-    MountTypeBind -> "bind"
-    MountTypeCluster -> "cluster"
-    MountTypeNpipe -> "npipe"
-    MountTypeTmpfs -> "tmpfs"
-    MountTypeVolume -> "volume"
-    MountTypeOther other -> other
+  toJSON = String . mountTypeToText
 
 -- | Optional configuration for the \`volume\` type.
 data MountVolumeOptions = MountVolumeOptions
@@ -6154,43 +6407,71 @@ data NodeSpecAvailability
   = NodeSpecAvailabilityActive
   | NodeSpecAvailabilityPause
   | NodeSpecAvailabilityDrain
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'nodeSpecAvailabilityFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     NodeSpecAvailabilityOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq NodeSpecAvailability where
+  a == b = nodeSpecAvailabilityToText a == nodeSpecAvailabilityToText b
+
+-- | The value as the API writes it.
+nodeSpecAvailabilityToText :: NodeSpecAvailability -> Text
+nodeSpecAvailabilityToText x = case x of
+  NodeSpecAvailabilityActive -> "active"
+  NodeSpecAvailabilityPause -> "pause"
+  NodeSpecAvailabilityDrain -> "drain"
+  NodeSpecAvailabilityOther other -> other
+
+-- | The value the API writes as the text, 'NodeSpecAvailabilityOther' if it is not listed.
+nodeSpecAvailabilityFromText :: Text -> NodeSpecAvailability
+nodeSpecAvailabilityFromText t = case t of
+  "active" -> NodeSpecAvailabilityActive
+  "pause" -> NodeSpecAvailabilityPause
+  "drain" -> NodeSpecAvailabilityDrain
+  other -> NodeSpecAvailabilityOther other
 
 instance FromJSON NodeSpecAvailability where
-  parseJSON = withText "NodeSpecAvailability" $ \t -> pure $ case t of
-    "active" -> NodeSpecAvailabilityActive
-    "pause" -> NodeSpecAvailabilityPause
-    "drain" -> NodeSpecAvailabilityDrain
-    other -> NodeSpecAvailabilityOther other
+  parseJSON = withText "NodeSpecAvailability" (pure . nodeSpecAvailabilityFromText)
 
 instance ToJSON NodeSpecAvailability where
-  toJSON x = String $ case x of
-    NodeSpecAvailabilityActive -> "active"
-    NodeSpecAvailabilityPause -> "pause"
-    NodeSpecAvailabilityDrain -> "drain"
-    NodeSpecAvailabilityOther other -> other
+  toJSON = String . nodeSpecAvailabilityToText
 
 -- | Role of the node.
 data NodeSpecRole
   = NodeSpecRoleWorker
   | NodeSpecRoleManager
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'nodeSpecRoleFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     NodeSpecRoleOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq NodeSpecRole where
+  a == b = nodeSpecRoleToText a == nodeSpecRoleToText b
+
+-- | The value as the API writes it.
+nodeSpecRoleToText :: NodeSpecRole -> Text
+nodeSpecRoleToText x = case x of
+  NodeSpecRoleWorker -> "worker"
+  NodeSpecRoleManager -> "manager"
+  NodeSpecRoleOther other -> other
+
+-- | The value the API writes as the text, 'NodeSpecRoleOther' if it is not listed.
+nodeSpecRoleFromText :: Text -> NodeSpecRole
+nodeSpecRoleFromText t = case t of
+  "worker" -> NodeSpecRoleWorker
+  "manager" -> NodeSpecRoleManager
+  other -> NodeSpecRoleOther other
 
 instance FromJSON NodeSpecRole where
-  parseJSON = withText "NodeSpecRole" $ \t -> pure $ case t of
-    "worker" -> NodeSpecRoleWorker
-    "manager" -> NodeSpecRoleManager
-    other -> NodeSpecRoleOther other
+  parseJSON = withText "NodeSpecRole" (pure . nodeSpecRoleFromText)
 
 instance ToJSON NodeSpecRole where
-  toJSON x = String $ case x of
-    NodeSpecRoleWorker -> "worker"
-    NodeSpecRoleManager -> "manager"
-    NodeSpecRoleOther other -> other
+  toJSON = String . nodeSpecRoleToText
 
 -- | NodeState represents the state of a node.
 data NodeState
@@ -6198,25 +6479,39 @@ data NodeState
   | NodeStateDown
   | NodeStateReady
   | NodeStateDisconnected
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'nodeStateFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     NodeStateOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq NodeState where
+  a == b = nodeStateToText a == nodeStateToText b
+
+-- | The value as the API writes it.
+nodeStateToText :: NodeState -> Text
+nodeStateToText x = case x of
+  NodeStateUnknown -> "unknown"
+  NodeStateDown -> "down"
+  NodeStateReady -> "ready"
+  NodeStateDisconnected -> "disconnected"
+  NodeStateOther other -> other
+
+-- | The value the API writes as the text, 'NodeStateOther' if it is not listed.
+nodeStateFromText :: Text -> NodeState
+nodeStateFromText t = case t of
+  "unknown" -> NodeStateUnknown
+  "down" -> NodeStateDown
+  "ready" -> NodeStateReady
+  "disconnected" -> NodeStateDisconnected
+  other -> NodeStateOther other
 
 instance FromJSON NodeState where
-  parseJSON = withText "NodeState" $ \t -> pure $ case t of
-    "unknown" -> NodeStateUnknown
-    "down" -> NodeStateDown
-    "ready" -> NodeStateReady
-    "disconnected" -> NodeStateDisconnected
-    other -> NodeStateOther other
+  parseJSON = withText "NodeState" (pure . nodeStateFromText)
 
 instance ToJSON NodeState where
-  toJSON x = String $ case x of
-    NodeStateUnknown -> "unknown"
-    NodeStateDown -> "down"
-    NodeStateReady -> "ready"
-    NodeStateDisconnected -> "disconnected"
-    NodeStateOther other -> other
+  toJSON = String . nodeStateToText
 
 -- | NodeStatus represents the status of a node.
 --
@@ -6679,21 +6974,35 @@ instance ToJSON PluginConfigInterface where
 data PluginConfigInterfaceProtocolScheme
   = PluginConfigInterfaceProtocolSchemeEmpty
   | PluginConfigInterfaceProtocolSchemeMobyPluginsHttpV1
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'pluginConfigInterfaceProtocolSchemeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     PluginConfigInterfaceProtocolSchemeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq PluginConfigInterfaceProtocolScheme where
+  a == b = pluginConfigInterfaceProtocolSchemeToText a == pluginConfigInterfaceProtocolSchemeToText b
+
+-- | The value as the API writes it.
+pluginConfigInterfaceProtocolSchemeToText :: PluginConfigInterfaceProtocolScheme -> Text
+pluginConfigInterfaceProtocolSchemeToText x = case x of
+  PluginConfigInterfaceProtocolSchemeEmpty -> ""
+  PluginConfigInterfaceProtocolSchemeMobyPluginsHttpV1 -> "moby.plugins.http/v1"
+  PluginConfigInterfaceProtocolSchemeOther other -> other
+
+-- | The value the API writes as the text, 'PluginConfigInterfaceProtocolSchemeOther' if it is not listed.
+pluginConfigInterfaceProtocolSchemeFromText :: Text -> PluginConfigInterfaceProtocolScheme
+pluginConfigInterfaceProtocolSchemeFromText t = case t of
+  "" -> PluginConfigInterfaceProtocolSchemeEmpty
+  "moby.plugins.http/v1" -> PluginConfigInterfaceProtocolSchemeMobyPluginsHttpV1
+  other -> PluginConfigInterfaceProtocolSchemeOther other
 
 instance FromJSON PluginConfigInterfaceProtocolScheme where
-  parseJSON = withText "PluginConfigInterfaceProtocolScheme" $ \t -> pure $ case t of
-    "" -> PluginConfigInterfaceProtocolSchemeEmpty
-    "moby.plugins.http/v1" -> PluginConfigInterfaceProtocolSchemeMobyPluginsHttpV1
-    other -> PluginConfigInterfaceProtocolSchemeOther other
+  parseJSON = withText "PluginConfigInterfaceProtocolScheme" (pure . pluginConfigInterfaceProtocolSchemeFromText)
 
 instance ToJSON PluginConfigInterfaceProtocolScheme where
-  toJSON x = String $ case x of
-    PluginConfigInterfaceProtocolSchemeEmpty -> ""
-    PluginConfigInterfaceProtocolSchemeMobyPluginsHttpV1 -> "moby.plugins.http/v1"
-    PluginConfigInterfaceProtocolSchemeOther other -> other
+  toJSON = String . pluginConfigInterfaceProtocolSchemeToText
 
 data PluginConfigLinux = PluginConfigLinux
   { pluginConfigLinuxAllowAllDevices :: Bool
@@ -7186,23 +7495,37 @@ data PortType
   = PortTypeTcp
   | PortTypeUdp
   | PortTypeSctp
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'portTypeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     PortTypeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq PortType where
+  a == b = portTypeToText a == portTypeToText b
+
+-- | The value as the API writes it.
+portTypeToText :: PortType -> Text
+portTypeToText x = case x of
+  PortTypeTcp -> "tcp"
+  PortTypeUdp -> "udp"
+  PortTypeSctp -> "sctp"
+  PortTypeOther other -> other
+
+-- | The value the API writes as the text, 'PortTypeOther' if it is not listed.
+portTypeFromText :: Text -> PortType
+portTypeFromText t = case t of
+  "tcp" -> PortTypeTcp
+  "udp" -> PortTypeUdp
+  "sctp" -> PortTypeSctp
+  other -> PortTypeOther other
 
 instance FromJSON PortType where
-  parseJSON = withText "PortType" $ \t -> pure $ case t of
-    "tcp" -> PortTypeTcp
-    "udp" -> PortTypeUdp
-    "sctp" -> PortTypeSctp
-    other -> PortTypeOther other
+  parseJSON = withText "PortType" (pure . portTypeFromText)
 
 instance ToJSON PortType where
-  toJSON x = String $ case x of
-    PortTypeTcp -> "tcp"
-    PortTypeUdp -> "udp"
-    PortTypeSctp -> "sctp"
-    PortTypeOther other -> other
+  toJSON = String . portTypeToText
 
 data ProcessConfig = ProcessConfig
   { processConfigArguments :: Maybe [Text]
@@ -7313,23 +7636,37 @@ data Reachability
   = ReachabilityUnknown
   | ReachabilityUnreachable
   | ReachabilityReachable
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'reachabilityFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ReachabilityOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq Reachability where
+  a == b = reachabilityToText a == reachabilityToText b
+
+-- | The value as the API writes it.
+reachabilityToText :: Reachability -> Text
+reachabilityToText x = case x of
+  ReachabilityUnknown -> "unknown"
+  ReachabilityUnreachable -> "unreachable"
+  ReachabilityReachable -> "reachable"
+  ReachabilityOther other -> other
+
+-- | The value the API writes as the text, 'ReachabilityOther' if it is not listed.
+reachabilityFromText :: Text -> Reachability
+reachabilityFromText t = case t of
+  "unknown" -> ReachabilityUnknown
+  "unreachable" -> ReachabilityUnreachable
+  "reachable" -> ReachabilityReachable
+  other -> ReachabilityOther other
 
 instance FromJSON Reachability where
-  parseJSON = withText "Reachability" $ \t -> pure $ case t of
-    "unknown" -> ReachabilityUnknown
-    "unreachable" -> ReachabilityUnreachable
-    "reachable" -> ReachabilityReachable
-    other -> ReachabilityOther other
+  parseJSON = withText "Reachability" (pure . reachabilityFromText)
 
 instance ToJSON Reachability where
-  toJSON x = String $ case x of
-    ReachabilityUnknown -> "unknown"
-    ReachabilityUnreachable -> "unreachable"
-    ReachabilityReachable -> "reachable"
-    ReachabilityOther other -> other
+  toJSON = String . reachabilityToText
 
 -- | RegistryServiceConfig stores daemon registry services configuration.
 data RegistryServiceConfig = RegistryServiceConfig
@@ -7783,27 +8120,41 @@ data RestartPolicyName
   | RestartPolicyNameAlways
   | RestartPolicyNameUnlessStopped
   | RestartPolicyNameOnFailure
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'restartPolicyNameFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     RestartPolicyNameOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq RestartPolicyName where
+  a == b = restartPolicyNameToText a == restartPolicyNameToText b
+
+-- | The value as the API writes it.
+restartPolicyNameToText :: RestartPolicyName -> Text
+restartPolicyNameToText x = case x of
+  RestartPolicyNameEmpty -> ""
+  RestartPolicyNameNo -> "no"
+  RestartPolicyNameAlways -> "always"
+  RestartPolicyNameUnlessStopped -> "unless-stopped"
+  RestartPolicyNameOnFailure -> "on-failure"
+  RestartPolicyNameOther other -> other
+
+-- | The value the API writes as the text, 'RestartPolicyNameOther' if it is not listed.
+restartPolicyNameFromText :: Text -> RestartPolicyName
+restartPolicyNameFromText t = case t of
+  "" -> RestartPolicyNameEmpty
+  "no" -> RestartPolicyNameNo
+  "always" -> RestartPolicyNameAlways
+  "unless-stopped" -> RestartPolicyNameUnlessStopped
+  "on-failure" -> RestartPolicyNameOnFailure
+  other -> RestartPolicyNameOther other
 
 instance FromJSON RestartPolicyName where
-  parseJSON = withText "RestartPolicyName" $ \t -> pure $ case t of
-    "" -> RestartPolicyNameEmpty
-    "no" -> RestartPolicyNameNo
-    "always" -> RestartPolicyNameAlways
-    "unless-stopped" -> RestartPolicyNameUnlessStopped
-    "on-failure" -> RestartPolicyNameOnFailure
-    other -> RestartPolicyNameOther other
+  parseJSON = withText "RestartPolicyName" (pure . restartPolicyNameFromText)
 
 instance ToJSON RestartPolicyName where
-  toJSON x = String $ case x of
-    RestartPolicyNameEmpty -> ""
-    RestartPolicyNameNo -> "no"
-    RestartPolicyNameAlways -> "always"
-    RestartPolicyNameUnlessStopped -> "unless-stopped"
-    RestartPolicyNameOnFailure -> "on-failure"
-    RestartPolicyNameOther other -> other
+  toJSON = String . restartPolicyNameToText
 
 -- | Runtime describes an [OCI compliant](https:\/\/github.com\/opencontainers\/runtime-spec)
 -- runtime.
@@ -8423,21 +8774,35 @@ instance ToJSON ServiceSpecRollbackConfig where
 data ServiceSpecRollbackConfigFailureAction
   = ServiceSpecRollbackConfigFailureActionContinue
   | ServiceSpecRollbackConfigFailureActionPause
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'serviceSpecRollbackConfigFailureActionFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ServiceSpecRollbackConfigFailureActionOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ServiceSpecRollbackConfigFailureAction where
+  a == b = serviceSpecRollbackConfigFailureActionToText a == serviceSpecRollbackConfigFailureActionToText b
+
+-- | The value as the API writes it.
+serviceSpecRollbackConfigFailureActionToText :: ServiceSpecRollbackConfigFailureAction -> Text
+serviceSpecRollbackConfigFailureActionToText x = case x of
+  ServiceSpecRollbackConfigFailureActionContinue -> "continue"
+  ServiceSpecRollbackConfigFailureActionPause -> "pause"
+  ServiceSpecRollbackConfigFailureActionOther other -> other
+
+-- | The value the API writes as the text, 'ServiceSpecRollbackConfigFailureActionOther' if it is not listed.
+serviceSpecRollbackConfigFailureActionFromText :: Text -> ServiceSpecRollbackConfigFailureAction
+serviceSpecRollbackConfigFailureActionFromText t = case t of
+  "continue" -> ServiceSpecRollbackConfigFailureActionContinue
+  "pause" -> ServiceSpecRollbackConfigFailureActionPause
+  other -> ServiceSpecRollbackConfigFailureActionOther other
 
 instance FromJSON ServiceSpecRollbackConfigFailureAction where
-  parseJSON = withText "ServiceSpecRollbackConfigFailureAction" $ \t -> pure $ case t of
-    "continue" -> ServiceSpecRollbackConfigFailureActionContinue
-    "pause" -> ServiceSpecRollbackConfigFailureActionPause
-    other -> ServiceSpecRollbackConfigFailureActionOther other
+  parseJSON = withText "ServiceSpecRollbackConfigFailureAction" (pure . serviceSpecRollbackConfigFailureActionFromText)
 
 instance ToJSON ServiceSpecRollbackConfigFailureAction where
-  toJSON x = String $ case x of
-    ServiceSpecRollbackConfigFailureActionContinue -> "continue"
-    ServiceSpecRollbackConfigFailureActionPause -> "pause"
-    ServiceSpecRollbackConfigFailureActionOther other -> other
+  toJSON = String . serviceSpecRollbackConfigFailureActionToText
 
 -- | The order of operations when rolling back a task. Either the old
 -- task is shut down before the new task is started, or the new task
@@ -8445,21 +8810,35 @@ instance ToJSON ServiceSpecRollbackConfigFailureAction where
 data ServiceSpecRollbackConfigOrder
   = ServiceSpecRollbackConfigOrderStopFirst
   | ServiceSpecRollbackConfigOrderStartFirst
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'serviceSpecRollbackConfigOrderFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ServiceSpecRollbackConfigOrderOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ServiceSpecRollbackConfigOrder where
+  a == b = serviceSpecRollbackConfigOrderToText a == serviceSpecRollbackConfigOrderToText b
+
+-- | The value as the API writes it.
+serviceSpecRollbackConfigOrderToText :: ServiceSpecRollbackConfigOrder -> Text
+serviceSpecRollbackConfigOrderToText x = case x of
+  ServiceSpecRollbackConfigOrderStopFirst -> "stop-first"
+  ServiceSpecRollbackConfigOrderStartFirst -> "start-first"
+  ServiceSpecRollbackConfigOrderOther other -> other
+
+-- | The value the API writes as the text, 'ServiceSpecRollbackConfigOrderOther' if it is not listed.
+serviceSpecRollbackConfigOrderFromText :: Text -> ServiceSpecRollbackConfigOrder
+serviceSpecRollbackConfigOrderFromText t = case t of
+  "stop-first" -> ServiceSpecRollbackConfigOrderStopFirst
+  "start-first" -> ServiceSpecRollbackConfigOrderStartFirst
+  other -> ServiceSpecRollbackConfigOrderOther other
 
 instance FromJSON ServiceSpecRollbackConfigOrder where
-  parseJSON = withText "ServiceSpecRollbackConfigOrder" $ \t -> pure $ case t of
-    "stop-first" -> ServiceSpecRollbackConfigOrderStopFirst
-    "start-first" -> ServiceSpecRollbackConfigOrderStartFirst
-    other -> ServiceSpecRollbackConfigOrderOther other
+  parseJSON = withText "ServiceSpecRollbackConfigOrder" (pure . serviceSpecRollbackConfigOrderFromText)
 
 instance ToJSON ServiceSpecRollbackConfigOrder where
-  toJSON x = String $ case x of
-    ServiceSpecRollbackConfigOrderStopFirst -> "stop-first"
-    ServiceSpecRollbackConfigOrderStartFirst -> "start-first"
-    ServiceSpecRollbackConfigOrderOther other -> other
+  toJSON = String . serviceSpecRollbackConfigOrderToText
 
 -- | Specification for the update strategy of the service.
 data ServiceSpecUpdateConfig = ServiceSpecUpdateConfig
@@ -8525,23 +8904,37 @@ data ServiceSpecUpdateConfigFailureAction
   = ServiceSpecUpdateConfigFailureActionContinue
   | ServiceSpecUpdateConfigFailureActionPause
   | ServiceSpecUpdateConfigFailureActionRollback
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'serviceSpecUpdateConfigFailureActionFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ServiceSpecUpdateConfigFailureActionOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ServiceSpecUpdateConfigFailureAction where
+  a == b = serviceSpecUpdateConfigFailureActionToText a == serviceSpecUpdateConfigFailureActionToText b
+
+-- | The value as the API writes it.
+serviceSpecUpdateConfigFailureActionToText :: ServiceSpecUpdateConfigFailureAction -> Text
+serviceSpecUpdateConfigFailureActionToText x = case x of
+  ServiceSpecUpdateConfigFailureActionContinue -> "continue"
+  ServiceSpecUpdateConfigFailureActionPause -> "pause"
+  ServiceSpecUpdateConfigFailureActionRollback -> "rollback"
+  ServiceSpecUpdateConfigFailureActionOther other -> other
+
+-- | The value the API writes as the text, 'ServiceSpecUpdateConfigFailureActionOther' if it is not listed.
+serviceSpecUpdateConfigFailureActionFromText :: Text -> ServiceSpecUpdateConfigFailureAction
+serviceSpecUpdateConfigFailureActionFromText t = case t of
+  "continue" -> ServiceSpecUpdateConfigFailureActionContinue
+  "pause" -> ServiceSpecUpdateConfigFailureActionPause
+  "rollback" -> ServiceSpecUpdateConfigFailureActionRollback
+  other -> ServiceSpecUpdateConfigFailureActionOther other
 
 instance FromJSON ServiceSpecUpdateConfigFailureAction where
-  parseJSON = withText "ServiceSpecUpdateConfigFailureAction" $ \t -> pure $ case t of
-    "continue" -> ServiceSpecUpdateConfigFailureActionContinue
-    "pause" -> ServiceSpecUpdateConfigFailureActionPause
-    "rollback" -> ServiceSpecUpdateConfigFailureActionRollback
-    other -> ServiceSpecUpdateConfigFailureActionOther other
+  parseJSON = withText "ServiceSpecUpdateConfigFailureAction" (pure . serviceSpecUpdateConfigFailureActionFromText)
 
 instance ToJSON ServiceSpecUpdateConfigFailureAction where
-  toJSON x = String $ case x of
-    ServiceSpecUpdateConfigFailureActionContinue -> "continue"
-    ServiceSpecUpdateConfigFailureActionPause -> "pause"
-    ServiceSpecUpdateConfigFailureActionRollback -> "rollback"
-    ServiceSpecUpdateConfigFailureActionOther other -> other
+  toJSON = String . serviceSpecUpdateConfigFailureActionToText
 
 -- | The order of operations when rolling out an updated task. Either
 -- the old task is shut down before the new task is started, or the
@@ -8549,21 +8942,35 @@ instance ToJSON ServiceSpecUpdateConfigFailureAction where
 data ServiceSpecUpdateConfigOrder
   = ServiceSpecUpdateConfigOrderStopFirst
   | ServiceSpecUpdateConfigOrderStartFirst
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'serviceSpecUpdateConfigOrderFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ServiceSpecUpdateConfigOrderOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ServiceSpecUpdateConfigOrder where
+  a == b = serviceSpecUpdateConfigOrderToText a == serviceSpecUpdateConfigOrderToText b
+
+-- | The value as the API writes it.
+serviceSpecUpdateConfigOrderToText :: ServiceSpecUpdateConfigOrder -> Text
+serviceSpecUpdateConfigOrderToText x = case x of
+  ServiceSpecUpdateConfigOrderStopFirst -> "stop-first"
+  ServiceSpecUpdateConfigOrderStartFirst -> "start-first"
+  ServiceSpecUpdateConfigOrderOther other -> other
+
+-- | The value the API writes as the text, 'ServiceSpecUpdateConfigOrderOther' if it is not listed.
+serviceSpecUpdateConfigOrderFromText :: Text -> ServiceSpecUpdateConfigOrder
+serviceSpecUpdateConfigOrderFromText t = case t of
+  "stop-first" -> ServiceSpecUpdateConfigOrderStopFirst
+  "start-first" -> ServiceSpecUpdateConfigOrderStartFirst
+  other -> ServiceSpecUpdateConfigOrderOther other
 
 instance FromJSON ServiceSpecUpdateConfigOrder where
-  parseJSON = withText "ServiceSpecUpdateConfigOrder" $ \t -> pure $ case t of
-    "stop-first" -> ServiceSpecUpdateConfigOrderStopFirst
-    "start-first" -> ServiceSpecUpdateConfigOrderStartFirst
-    other -> ServiceSpecUpdateConfigOrderOther other
+  parseJSON = withText "ServiceSpecUpdateConfigOrder" (pure . serviceSpecUpdateConfigOrderFromText)
 
 instance ToJSON ServiceSpecUpdateConfigOrder where
-  toJSON x = String $ case x of
-    ServiceSpecUpdateConfigOrderStopFirst -> "stop-first"
-    ServiceSpecUpdateConfigOrderStartFirst -> "start-first"
-    ServiceSpecUpdateConfigOrderOther other -> other
+  toJSON = String . serviceSpecUpdateConfigOrderToText
 
 data ServiceUpdateResponse = ServiceUpdateResponse
   { -- | Optional warning messages
@@ -8631,23 +9038,37 @@ data ServiceUpdateStatusState
   = ServiceUpdateStatusStateUpdating
   | ServiceUpdateStatusStatePaused
   | ServiceUpdateStatusStateCompleted
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'serviceUpdateStatusStateFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     ServiceUpdateStatusStateOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq ServiceUpdateStatusState where
+  a == b = serviceUpdateStatusStateToText a == serviceUpdateStatusStateToText b
+
+-- | The value as the API writes it.
+serviceUpdateStatusStateToText :: ServiceUpdateStatusState -> Text
+serviceUpdateStatusStateToText x = case x of
+  ServiceUpdateStatusStateUpdating -> "updating"
+  ServiceUpdateStatusStatePaused -> "paused"
+  ServiceUpdateStatusStateCompleted -> "completed"
+  ServiceUpdateStatusStateOther other -> other
+
+-- | The value the API writes as the text, 'ServiceUpdateStatusStateOther' if it is not listed.
+serviceUpdateStatusStateFromText :: Text -> ServiceUpdateStatusState
+serviceUpdateStatusStateFromText t = case t of
+  "updating" -> ServiceUpdateStatusStateUpdating
+  "paused" -> ServiceUpdateStatusStatePaused
+  "completed" -> ServiceUpdateStatusStateCompleted
+  other -> ServiceUpdateStatusStateOther other
 
 instance FromJSON ServiceUpdateStatusState where
-  parseJSON = withText "ServiceUpdateStatusState" $ \t -> pure $ case t of
-    "updating" -> ServiceUpdateStatusStateUpdating
-    "paused" -> ServiceUpdateStatusStatePaused
-    "completed" -> ServiceUpdateStatusStateCompleted
-    other -> ServiceUpdateStatusStateOther other
+  parseJSON = withText "ServiceUpdateStatusState" (pure . serviceUpdateStatusStateFromText)
 
 instance ToJSON ServiceUpdateStatusState where
-  toJSON x = String $ case x of
-    ServiceUpdateStatusStateUpdating -> "updating"
-    ServiceUpdateStatusStatePaused -> "paused"
-    ServiceUpdateStatusStateCompleted -> "completed"
-    ServiceUpdateStatusStateOther other -> other
+  toJSON = String . serviceUpdateStatusStateToText
 
 data Swarm = Swarm
   { -- | Date and time at which the swarm was initialised in
@@ -9094,19 +9515,33 @@ instance ToJSON SwarmSpecCAConfigExternalCAsItem where
 -- only \`cfssl\` is supported).
 data SwarmSpecCAConfigExternalCAsItemProtocol
   = SwarmSpecCAConfigExternalCAsItemProtocolCfssl
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'swarmSpecCAConfigExternalCAsItemProtocolFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     SwarmSpecCAConfigExternalCAsItemProtocolOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq SwarmSpecCAConfigExternalCAsItemProtocol where
+  a == b = swarmSpecCAConfigExternalCAsItemProtocolToText a == swarmSpecCAConfigExternalCAsItemProtocolToText b
+
+-- | The value as the API writes it.
+swarmSpecCAConfigExternalCAsItemProtocolToText :: SwarmSpecCAConfigExternalCAsItemProtocol -> Text
+swarmSpecCAConfigExternalCAsItemProtocolToText x = case x of
+  SwarmSpecCAConfigExternalCAsItemProtocolCfssl -> "cfssl"
+  SwarmSpecCAConfigExternalCAsItemProtocolOther other -> other
+
+-- | The value the API writes as the text, 'SwarmSpecCAConfigExternalCAsItemProtocolOther' if it is not listed.
+swarmSpecCAConfigExternalCAsItemProtocolFromText :: Text -> SwarmSpecCAConfigExternalCAsItemProtocol
+swarmSpecCAConfigExternalCAsItemProtocolFromText t = case t of
+  "cfssl" -> SwarmSpecCAConfigExternalCAsItemProtocolCfssl
+  other -> SwarmSpecCAConfigExternalCAsItemProtocolOther other
 
 instance FromJSON SwarmSpecCAConfigExternalCAsItemProtocol where
-  parseJSON = withText "SwarmSpecCAConfigExternalCAsItemProtocol" $ \t -> pure $ case t of
-    "cfssl" -> SwarmSpecCAConfigExternalCAsItemProtocolCfssl
-    other -> SwarmSpecCAConfigExternalCAsItemProtocolOther other
+  parseJSON = withText "SwarmSpecCAConfigExternalCAsItemProtocol" (pure . swarmSpecCAConfigExternalCAsItemProtocolFromText)
 
 instance ToJSON SwarmSpecCAConfigExternalCAsItemProtocol where
-  toJSON x = String $ case x of
-    SwarmSpecCAConfigExternalCAsItemProtocolCfssl -> "cfssl"
-    SwarmSpecCAConfigExternalCAsItemProtocolOther other -> other
+  toJSON = String . swarmSpecCAConfigExternalCAsItemProtocolToText
 
 -- | Dispatcher configuration.
 data SwarmSpecDispatcher = SwarmSpecDispatcher
@@ -9860,43 +10295,71 @@ data SystemInfoCgroupDriver
   = SystemInfoCgroupDriverCgroupfs
   | SystemInfoCgroupDriverSystemd
   | SystemInfoCgroupDriverNone
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'systemInfoCgroupDriverFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     SystemInfoCgroupDriverOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq SystemInfoCgroupDriver where
+  a == b = systemInfoCgroupDriverToText a == systemInfoCgroupDriverToText b
+
+-- | The value as the API writes it.
+systemInfoCgroupDriverToText :: SystemInfoCgroupDriver -> Text
+systemInfoCgroupDriverToText x = case x of
+  SystemInfoCgroupDriverCgroupfs -> "cgroupfs"
+  SystemInfoCgroupDriverSystemd -> "systemd"
+  SystemInfoCgroupDriverNone -> "none"
+  SystemInfoCgroupDriverOther other -> other
+
+-- | The value the API writes as the text, 'SystemInfoCgroupDriverOther' if it is not listed.
+systemInfoCgroupDriverFromText :: Text -> SystemInfoCgroupDriver
+systemInfoCgroupDriverFromText t = case t of
+  "cgroupfs" -> SystemInfoCgroupDriverCgroupfs
+  "systemd" -> SystemInfoCgroupDriverSystemd
+  "none" -> SystemInfoCgroupDriverNone
+  other -> SystemInfoCgroupDriverOther other
 
 instance FromJSON SystemInfoCgroupDriver where
-  parseJSON = withText "SystemInfoCgroupDriver" $ \t -> pure $ case t of
-    "cgroupfs" -> SystemInfoCgroupDriverCgroupfs
-    "systemd" -> SystemInfoCgroupDriverSystemd
-    "none" -> SystemInfoCgroupDriverNone
-    other -> SystemInfoCgroupDriverOther other
+  parseJSON = withText "SystemInfoCgroupDriver" (pure . systemInfoCgroupDriverFromText)
 
 instance ToJSON SystemInfoCgroupDriver where
-  toJSON x = String $ case x of
-    SystemInfoCgroupDriverCgroupfs -> "cgroupfs"
-    SystemInfoCgroupDriverSystemd -> "systemd"
-    SystemInfoCgroupDriverNone -> "none"
-    SystemInfoCgroupDriverOther other -> other
+  toJSON = String . systemInfoCgroupDriverToText
 
 -- | The version of the cgroup.
 data SystemInfoCgroupVersion
   = SystemInfoCgroupVersion1
   | SystemInfoCgroupVersion2
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'systemInfoCgroupVersionFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     SystemInfoCgroupVersionOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq SystemInfoCgroupVersion where
+  a == b = systemInfoCgroupVersionToText a == systemInfoCgroupVersionToText b
+
+-- | The value as the API writes it.
+systemInfoCgroupVersionToText :: SystemInfoCgroupVersion -> Text
+systemInfoCgroupVersionToText x = case x of
+  SystemInfoCgroupVersion1 -> "1"
+  SystemInfoCgroupVersion2 -> "2"
+  SystemInfoCgroupVersionOther other -> other
+
+-- | The value the API writes as the text, 'SystemInfoCgroupVersionOther' if it is not listed.
+systemInfoCgroupVersionFromText :: Text -> SystemInfoCgroupVersion
+systemInfoCgroupVersionFromText t = case t of
+  "1" -> SystemInfoCgroupVersion1
+  "2" -> SystemInfoCgroupVersion2
+  other -> SystemInfoCgroupVersionOther other
 
 instance FromJSON SystemInfoCgroupVersion where
-  parseJSON = withText "SystemInfoCgroupVersion" $ \t -> pure $ case t of
-    "1" -> SystemInfoCgroupVersion1
-    "2" -> SystemInfoCgroupVersion2
-    other -> SystemInfoCgroupVersionOther other
+  parseJSON = withText "SystemInfoCgroupVersion" (pure . systemInfoCgroupVersionFromText)
 
 instance ToJSON SystemInfoCgroupVersion where
-  toJSON x = String $ case x of
-    SystemInfoCgroupVersion1 -> "1"
-    SystemInfoCgroupVersion2 -> "2"
-    SystemInfoCgroupVersionOther other -> other
+  toJSON = String . systemInfoCgroupVersionToText
 
 data SystemInfoDefaultAddressPoolsItem = SystemInfoDefaultAddressPoolsItem
   { -- | The network address in CIDR format
@@ -9940,25 +10403,39 @@ data SystemInfoIsolation
   | SystemInfoIsolationHyperv
   | SystemInfoIsolationProcess
   | SystemInfoIsolationEmpty
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'systemInfoIsolationFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     SystemInfoIsolationOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq SystemInfoIsolation where
+  a == b = systemInfoIsolationToText a == systemInfoIsolationToText b
+
+-- | The value as the API writes it.
+systemInfoIsolationToText :: SystemInfoIsolation -> Text
+systemInfoIsolationToText x = case x of
+  SystemInfoIsolationDefault -> "default"
+  SystemInfoIsolationHyperv -> "hyperv"
+  SystemInfoIsolationProcess -> "process"
+  SystemInfoIsolationEmpty -> ""
+  SystemInfoIsolationOther other -> other
+
+-- | The value the API writes as the text, 'SystemInfoIsolationOther' if it is not listed.
+systemInfoIsolationFromText :: Text -> SystemInfoIsolation
+systemInfoIsolationFromText t = case t of
+  "default" -> SystemInfoIsolationDefault
+  "hyperv" -> SystemInfoIsolationHyperv
+  "process" -> SystemInfoIsolationProcess
+  "" -> SystemInfoIsolationEmpty
+  other -> SystemInfoIsolationOther other
 
 instance FromJSON SystemInfoIsolation where
-  parseJSON = withText "SystemInfoIsolation" $ \t -> pure $ case t of
-    "default" -> SystemInfoIsolationDefault
-    "hyperv" -> SystemInfoIsolationHyperv
-    "process" -> SystemInfoIsolationProcess
-    "" -> SystemInfoIsolationEmpty
-    other -> SystemInfoIsolationOther other
+  parseJSON = withText "SystemInfoIsolation" (pure . systemInfoIsolationFromText)
 
 instance ToJSON SystemInfoIsolation where
-  toJSON x = String $ case x of
-    SystemInfoIsolationDefault -> "default"
-    SystemInfoIsolationHyperv -> "hyperv"
-    SystemInfoIsolationProcess -> "process"
-    SystemInfoIsolationEmpty -> ""
-    SystemInfoIsolationOther other -> other
+  toJSON = String . systemInfoIsolationToText
 
 -- | Response of Engine API: GET \"\/version\"
 data SystemVersion = SystemVersion
@@ -10663,25 +11140,39 @@ data TaskSpecContainerSpecIsolation
   | TaskSpecContainerSpecIsolationProcess
   | TaskSpecContainerSpecIsolationHyperv
   | TaskSpecContainerSpecIsolationEmpty
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'taskSpecContainerSpecIsolationFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     TaskSpecContainerSpecIsolationOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq TaskSpecContainerSpecIsolation where
+  a == b = taskSpecContainerSpecIsolationToText a == taskSpecContainerSpecIsolationToText b
+
+-- | The value as the API writes it.
+taskSpecContainerSpecIsolationToText :: TaskSpecContainerSpecIsolation -> Text
+taskSpecContainerSpecIsolationToText x = case x of
+  TaskSpecContainerSpecIsolationDefault -> "default"
+  TaskSpecContainerSpecIsolationProcess -> "process"
+  TaskSpecContainerSpecIsolationHyperv -> "hyperv"
+  TaskSpecContainerSpecIsolationEmpty -> ""
+  TaskSpecContainerSpecIsolationOther other -> other
+
+-- | The value the API writes as the text, 'TaskSpecContainerSpecIsolationOther' if it is not listed.
+taskSpecContainerSpecIsolationFromText :: Text -> TaskSpecContainerSpecIsolation
+taskSpecContainerSpecIsolationFromText t = case t of
+  "default" -> TaskSpecContainerSpecIsolationDefault
+  "process" -> TaskSpecContainerSpecIsolationProcess
+  "hyperv" -> TaskSpecContainerSpecIsolationHyperv
+  "" -> TaskSpecContainerSpecIsolationEmpty
+  other -> TaskSpecContainerSpecIsolationOther other
 
 instance FromJSON TaskSpecContainerSpecIsolation where
-  parseJSON = withText "TaskSpecContainerSpecIsolation" $ \t -> pure $ case t of
-    "default" -> TaskSpecContainerSpecIsolationDefault
-    "process" -> TaskSpecContainerSpecIsolationProcess
-    "hyperv" -> TaskSpecContainerSpecIsolationHyperv
-    "" -> TaskSpecContainerSpecIsolationEmpty
-    other -> TaskSpecContainerSpecIsolationOther other
+  parseJSON = withText "TaskSpecContainerSpecIsolation" (pure . taskSpecContainerSpecIsolationFromText)
 
 instance ToJSON TaskSpecContainerSpecIsolation where
-  toJSON x = String $ case x of
-    TaskSpecContainerSpecIsolationDefault -> "default"
-    TaskSpecContainerSpecIsolationProcess -> "process"
-    TaskSpecContainerSpecIsolationHyperv -> "hyperv"
-    TaskSpecContainerSpecIsolationEmpty -> ""
-    TaskSpecContainerSpecIsolationOther other -> other
+  toJSON = String . taskSpecContainerSpecIsolationToText
 
 -- | Security options for the container
 data TaskSpecContainerSpecPrivileges = TaskSpecContainerSpecPrivileges
@@ -10757,21 +11248,35 @@ instance ToJSON TaskSpecContainerSpecPrivilegesAppArmor where
 data TaskSpecContainerSpecPrivilegesAppArmorMode
   = TaskSpecContainerSpecPrivilegesAppArmorModeDefault
   | TaskSpecContainerSpecPrivilegesAppArmorModeDisabled
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'taskSpecContainerSpecPrivilegesAppArmorModeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     TaskSpecContainerSpecPrivilegesAppArmorModeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq TaskSpecContainerSpecPrivilegesAppArmorMode where
+  a == b = taskSpecContainerSpecPrivilegesAppArmorModeToText a == taskSpecContainerSpecPrivilegesAppArmorModeToText b
+
+-- | The value as the API writes it.
+taskSpecContainerSpecPrivilegesAppArmorModeToText :: TaskSpecContainerSpecPrivilegesAppArmorMode -> Text
+taskSpecContainerSpecPrivilegesAppArmorModeToText x = case x of
+  TaskSpecContainerSpecPrivilegesAppArmorModeDefault -> "default"
+  TaskSpecContainerSpecPrivilegesAppArmorModeDisabled -> "disabled"
+  TaskSpecContainerSpecPrivilegesAppArmorModeOther other -> other
+
+-- | The value the API writes as the text, 'TaskSpecContainerSpecPrivilegesAppArmorModeOther' if it is not listed.
+taskSpecContainerSpecPrivilegesAppArmorModeFromText :: Text -> TaskSpecContainerSpecPrivilegesAppArmorMode
+taskSpecContainerSpecPrivilegesAppArmorModeFromText t = case t of
+  "default" -> TaskSpecContainerSpecPrivilegesAppArmorModeDefault
+  "disabled" -> TaskSpecContainerSpecPrivilegesAppArmorModeDisabled
+  other -> TaskSpecContainerSpecPrivilegesAppArmorModeOther other
 
 instance FromJSON TaskSpecContainerSpecPrivilegesAppArmorMode where
-  parseJSON = withText "TaskSpecContainerSpecPrivilegesAppArmorMode" $ \t -> pure $ case t of
-    "default" -> TaskSpecContainerSpecPrivilegesAppArmorModeDefault
-    "disabled" -> TaskSpecContainerSpecPrivilegesAppArmorModeDisabled
-    other -> TaskSpecContainerSpecPrivilegesAppArmorModeOther other
+  parseJSON = withText "TaskSpecContainerSpecPrivilegesAppArmorMode" (pure . taskSpecContainerSpecPrivilegesAppArmorModeFromText)
 
 instance ToJSON TaskSpecContainerSpecPrivilegesAppArmorMode where
-  toJSON x = String $ case x of
-    TaskSpecContainerSpecPrivilegesAppArmorModeDefault -> "default"
-    TaskSpecContainerSpecPrivilegesAppArmorModeDisabled -> "disabled"
-    TaskSpecContainerSpecPrivilegesAppArmorModeOther other -> other
+  toJSON = String . taskSpecContainerSpecPrivilegesAppArmorModeToText
 
 -- | CredentialSpec for managed service account (Windows only)
 data TaskSpecContainerSpecPrivilegesCredentialSpec = TaskSpecContainerSpecPrivilegesCredentialSpec
@@ -10917,23 +11422,37 @@ data TaskSpecContainerSpecPrivilegesSeccompMode
   = TaskSpecContainerSpecPrivilegesSeccompModeDefault
   | TaskSpecContainerSpecPrivilegesSeccompModeUnconfined
   | TaskSpecContainerSpecPrivilegesSeccompModeCustom
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'taskSpecContainerSpecPrivilegesSeccompModeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     TaskSpecContainerSpecPrivilegesSeccompModeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq TaskSpecContainerSpecPrivilegesSeccompMode where
+  a == b = taskSpecContainerSpecPrivilegesSeccompModeToText a == taskSpecContainerSpecPrivilegesSeccompModeToText b
+
+-- | The value as the API writes it.
+taskSpecContainerSpecPrivilegesSeccompModeToText :: TaskSpecContainerSpecPrivilegesSeccompMode -> Text
+taskSpecContainerSpecPrivilegesSeccompModeToText x = case x of
+  TaskSpecContainerSpecPrivilegesSeccompModeDefault -> "default"
+  TaskSpecContainerSpecPrivilegesSeccompModeUnconfined -> "unconfined"
+  TaskSpecContainerSpecPrivilegesSeccompModeCustom -> "custom"
+  TaskSpecContainerSpecPrivilegesSeccompModeOther other -> other
+
+-- | The value the API writes as the text, 'TaskSpecContainerSpecPrivilegesSeccompModeOther' if it is not listed.
+taskSpecContainerSpecPrivilegesSeccompModeFromText :: Text -> TaskSpecContainerSpecPrivilegesSeccompMode
+taskSpecContainerSpecPrivilegesSeccompModeFromText t = case t of
+  "default" -> TaskSpecContainerSpecPrivilegesSeccompModeDefault
+  "unconfined" -> TaskSpecContainerSpecPrivilegesSeccompModeUnconfined
+  "custom" -> TaskSpecContainerSpecPrivilegesSeccompModeCustom
+  other -> TaskSpecContainerSpecPrivilegesSeccompModeOther other
 
 instance FromJSON TaskSpecContainerSpecPrivilegesSeccompMode where
-  parseJSON = withText "TaskSpecContainerSpecPrivilegesSeccompMode" $ \t -> pure $ case t of
-    "default" -> TaskSpecContainerSpecPrivilegesSeccompModeDefault
-    "unconfined" -> TaskSpecContainerSpecPrivilegesSeccompModeUnconfined
-    "custom" -> TaskSpecContainerSpecPrivilegesSeccompModeCustom
-    other -> TaskSpecContainerSpecPrivilegesSeccompModeOther other
+  parseJSON = withText "TaskSpecContainerSpecPrivilegesSeccompMode" (pure . taskSpecContainerSpecPrivilegesSeccompModeFromText)
 
 instance ToJSON TaskSpecContainerSpecPrivilegesSeccompMode where
-  toJSON x = String $ case x of
-    TaskSpecContainerSpecPrivilegesSeccompModeDefault -> "default"
-    TaskSpecContainerSpecPrivilegesSeccompModeUnconfined -> "unconfined"
-    TaskSpecContainerSpecPrivilegesSeccompModeCustom -> "custom"
-    TaskSpecContainerSpecPrivilegesSeccompModeOther other -> other
+  toJSON = String . taskSpecContainerSpecPrivilegesSeccompModeToText
 
 data TaskSpecContainerSpecSecretsItem = TaskSpecContainerSpecSecretsItem
   { -- | File represents a specific target that is backed by a file.
@@ -11355,23 +11874,37 @@ data TaskSpecRestartPolicyCondition
   = TaskSpecRestartPolicyConditionNone
   | TaskSpecRestartPolicyConditionOnFailure
   | TaskSpecRestartPolicyConditionAny
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'taskSpecRestartPolicyConditionFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     TaskSpecRestartPolicyConditionOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq TaskSpecRestartPolicyCondition where
+  a == b = taskSpecRestartPolicyConditionToText a == taskSpecRestartPolicyConditionToText b
+
+-- | The value as the API writes it.
+taskSpecRestartPolicyConditionToText :: TaskSpecRestartPolicyCondition -> Text
+taskSpecRestartPolicyConditionToText x = case x of
+  TaskSpecRestartPolicyConditionNone -> "none"
+  TaskSpecRestartPolicyConditionOnFailure -> "on-failure"
+  TaskSpecRestartPolicyConditionAny -> "any"
+  TaskSpecRestartPolicyConditionOther other -> other
+
+-- | The value the API writes as the text, 'TaskSpecRestartPolicyConditionOther' if it is not listed.
+taskSpecRestartPolicyConditionFromText :: Text -> TaskSpecRestartPolicyCondition
+taskSpecRestartPolicyConditionFromText t = case t of
+  "none" -> TaskSpecRestartPolicyConditionNone
+  "on-failure" -> TaskSpecRestartPolicyConditionOnFailure
+  "any" -> TaskSpecRestartPolicyConditionAny
+  other -> TaskSpecRestartPolicyConditionOther other
 
 instance FromJSON TaskSpecRestartPolicyCondition where
-  parseJSON = withText "TaskSpecRestartPolicyCondition" $ \t -> pure $ case t of
-    "none" -> TaskSpecRestartPolicyConditionNone
-    "on-failure" -> TaskSpecRestartPolicyConditionOnFailure
-    "any" -> TaskSpecRestartPolicyConditionAny
-    other -> TaskSpecRestartPolicyConditionOther other
+  parseJSON = withText "TaskSpecRestartPolicyCondition" (pure . taskSpecRestartPolicyConditionFromText)
 
 instance ToJSON TaskSpecRestartPolicyCondition where
-  toJSON x = String $ case x of
-    TaskSpecRestartPolicyConditionNone -> "none"
-    TaskSpecRestartPolicyConditionOnFailure -> "on-failure"
-    TaskSpecRestartPolicyConditionAny -> "any"
-    TaskSpecRestartPolicyConditionOther other -> other
+  toJSON = String . taskSpecRestartPolicyConditionToText
 
 data TaskState
   = TaskStateNew
@@ -11389,47 +11922,61 @@ data TaskState
   | TaskStateRejected
   | TaskStateRemove
   | TaskStateOrphaned
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'taskStateFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     TaskStateOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq TaskState where
+  a == b = taskStateToText a == taskStateToText b
+
+-- | The value as the API writes it.
+taskStateToText :: TaskState -> Text
+taskStateToText x = case x of
+  TaskStateNew -> "new"
+  TaskStateAllocated -> "allocated"
+  TaskStatePending -> "pending"
+  TaskStateAssigned -> "assigned"
+  TaskStateAccepted -> "accepted"
+  TaskStatePreparing -> "preparing"
+  TaskStateReady -> "ready"
+  TaskStateStarting -> "starting"
+  TaskStateRunning -> "running"
+  TaskStateComplete -> "complete"
+  TaskStateShutdown -> "shutdown"
+  TaskStateFailed -> "failed"
+  TaskStateRejected -> "rejected"
+  TaskStateRemove -> "remove"
+  TaskStateOrphaned -> "orphaned"
+  TaskStateOther other -> other
+
+-- | The value the API writes as the text, 'TaskStateOther' if it is not listed.
+taskStateFromText :: Text -> TaskState
+taskStateFromText t = case t of
+  "new" -> TaskStateNew
+  "allocated" -> TaskStateAllocated
+  "pending" -> TaskStatePending
+  "assigned" -> TaskStateAssigned
+  "accepted" -> TaskStateAccepted
+  "preparing" -> TaskStatePreparing
+  "ready" -> TaskStateReady
+  "starting" -> TaskStateStarting
+  "running" -> TaskStateRunning
+  "complete" -> TaskStateComplete
+  "shutdown" -> TaskStateShutdown
+  "failed" -> TaskStateFailed
+  "rejected" -> TaskStateRejected
+  "remove" -> TaskStateRemove
+  "orphaned" -> TaskStateOrphaned
+  other -> TaskStateOther other
 
 instance FromJSON TaskState where
-  parseJSON = withText "TaskState" $ \t -> pure $ case t of
-    "new" -> TaskStateNew
-    "allocated" -> TaskStateAllocated
-    "pending" -> TaskStatePending
-    "assigned" -> TaskStateAssigned
-    "accepted" -> TaskStateAccepted
-    "preparing" -> TaskStatePreparing
-    "ready" -> TaskStateReady
-    "starting" -> TaskStateStarting
-    "running" -> TaskStateRunning
-    "complete" -> TaskStateComplete
-    "shutdown" -> TaskStateShutdown
-    "failed" -> TaskStateFailed
-    "rejected" -> TaskStateRejected
-    "remove" -> TaskStateRemove
-    "orphaned" -> TaskStateOrphaned
-    other -> TaskStateOther other
+  parseJSON = withText "TaskState" (pure . taskStateFromText)
 
 instance ToJSON TaskState where
-  toJSON x = String $ case x of
-    TaskStateNew -> "new"
-    TaskStateAllocated -> "allocated"
-    TaskStatePending -> "pending"
-    TaskStateAssigned -> "assigned"
-    TaskStateAccepted -> "accepted"
-    TaskStatePreparing -> "preparing"
-    TaskStateReady -> "ready"
-    TaskStateStarting -> "starting"
-    TaskStateRunning -> "running"
-    TaskStateComplete -> "complete"
-    TaskStateShutdown -> "shutdown"
-    TaskStateFailed -> "failed"
-    TaskStateRejected -> "rejected"
-    TaskStateRemove -> "remove"
-    TaskStateOrphaned -> "orphaned"
-    TaskStateOther other -> other
+  toJSON = String . taskStateToText
 
 -- | represents the status of a task.
 data TaskStatus = TaskStatus
@@ -11746,21 +12293,35 @@ instance ToJSON VolumePruneResponse where
 data VolumeScope
   = VolumeScopeLocal
   | VolumeScopeGlobal
-  | -- | A value this version of the API does not list.
+  | -- | A value this version of the API does not list. Built with
+    -- 'volumeScopeFromText', it is never one that it does, and '==' compares
+    -- the values' text, so that one built directly equals the listed
+    -- constructor.
     VolumeScopeOther Text
-  deriving (Eq, Show, Generic)
+  deriving (Show, Generic)
+
+instance Eq VolumeScope where
+  a == b = volumeScopeToText a == volumeScopeToText b
+
+-- | The value as the API writes it.
+volumeScopeToText :: VolumeScope -> Text
+volumeScopeToText x = case x of
+  VolumeScopeLocal -> "local"
+  VolumeScopeGlobal -> "global"
+  VolumeScopeOther other -> other
+
+-- | The value the API writes as the text, 'VolumeScopeOther' if it is not listed.
+volumeScopeFromText :: Text -> VolumeScope
+volumeScopeFromText t = case t of
+  "local" -> VolumeScopeLocal
+  "global" -> VolumeScopeGlobal
+  other -> VolumeScopeOther other
 
 instance FromJSON VolumeScope where
-  parseJSON = withText "VolumeScope" $ \t -> pure $ case t of
-    "local" -> VolumeScopeLocal
-    "global" -> VolumeScopeGlobal
-    other -> VolumeScopeOther other
+  parseJSON = withText "VolumeScope" (pure . volumeScopeFromText)
 
 instance ToJSON VolumeScope where
-  toJSON x = String $ case x of
-    VolumeScopeLocal -> "local"
-    VolumeScopeGlobal -> "global"
-    VolumeScopeOther other -> other
+  toJSON = String . volumeScopeToText
 
 -- | Volume configuration
 data VolumeUpdateRequest = VolumeUpdateRequest

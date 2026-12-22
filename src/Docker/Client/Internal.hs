@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP #-}
 module Docker.Client.Internal where
 
 import           Blaze.ByteString.Builder (toByteString)

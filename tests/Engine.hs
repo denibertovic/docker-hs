@@ -5,7 +5,7 @@
 -- decodes as the generated types.
 module Engine (engineTests) where
 
-import           Control.Exception     (bracket, try)
+import           Control.Exception     (bracket, throwIO, try)
 import qualified Data.Aeson            as JSON
 import qualified Data.ByteString.Char8 as BC
 import qualified Data.Map.Strict       as Map
@@ -16,7 +16,7 @@ import           Test.Tasty.HUnit
 
 import qualified Codec.Archive.Tar      as Tar
 import qualified Codec.Archive.Tar.Entry as Tar
-import           Network.HTTP.Client   (RequestBody (..))
+import           Network.HTTP.Client   (HttpException (..))
 
 import           Docker.Engine
 
@@ -54,7 +54,7 @@ engineTests getClient =
         c <- getClient
         r <- try (containerInspect c "docker-engine-no-such-container" mkContainerInspectParams)
         case r of
-          Left (DockerError code _) -> code @?= 404
+          Left (DockerStatusError _ code _) -> code @?= 404
           Left e -> assertFailure ("another error: " ++ show e)
           Right _ -> assertFailure "inspected a container that does not exist"
     , testCase "run a container and read its output" $ do
@@ -66,11 +66,22 @@ engineTests getClient =
           -- Stopping a stopped container is a 304, which is no error.
           containerStop c cid mkContainerStopParams
           out <- containerLogs c cid mkContainerLogsParams {containerLogsParamsStdout = Just True, containerLogsParamsStderr = Just True}
-            (readFrames . responseBody)
+            (readFrames . streamRead)
           out @?= [(Stdout, "123\n")]
           info <- containerInspect c cid mkContainerInspectParams
           let config = containerInspectResponseConfig info
           (config >>= containerConfigLabels >>= Map.lookup "test") @?= Just "docker-engine"
+    , testCase "the callback's own exception passes through" $ do
+        c <- getClient
+        withContainer c $ \cid -> do
+          containerStart c cid mkContainerStartParams
+          _ <- containerWait c cid mkContainerWaitParams
+          r <- try $ containerLogs c cid mkContainerLogsParams {containerLogsParamsStdout = Just True}
+            (\_ -> throwIO (InvalidUrlException "mine" "thrown by the callback"))
+          case r of
+            Left (InvalidUrlException "mine" _) -> pure ()
+            Left e -> assertFailure ("changed into " ++ show e)
+            Right () -> assertFailure "the exception was lost"
     , testCase "a running container without changes has an empty list of them" $ do
         c <- getClient
         withContainerRunning c ["sleep", "30"] $ \cid -> do
@@ -103,7 +114,7 @@ engineTests getClient =
           { imageCreateParamsFromImage = Just "hello-world"
           , imageCreateParamsTag = Just "latest"
           }
-          (readJsonLines . responseBody)
+          (readJsonLines . streamRead)
         assertBool "some progress" (not (null messages))
         mapMaybe progressError (messages :: [JSON.Value]) @?= []
     , testCase "build an image with build args and labels" $ do
@@ -112,13 +123,13 @@ engineTests getClient =
             tag = "docker-engine-test/build:latest"
         context <- either (assertFailure . show) pure (Tar.toTarPath False "Dockerfile")
         let archive = Tar.write [Tar.fileEntry context dockerfile]
-        messages <- imageBuild c (Just (RequestBodyLBS archive)) mkImageBuildParams
+        messages <- imageBuild c (Just (bodyBytes archive)) mkImageBuildParams
           { imageBuildParamsT = Just tag
           , imageBuildParamsBuildargs = Just (Map.fromList [("GREETING", "hello")])
           , imageBuildParamsLabels = Just (Map.fromList [("test", "docker-engine")])
           , imageBuildParamsRm = Just True
           }
-          (readJsonLines . responseBody)
+          (readJsonLines . streamRead)
         mapMaybe progressError (messages :: [JSON.Value]) @?= []
         image <- imageInspect c tag
         let labels = imageInspectConfig image >>= imageConfigLabels
@@ -132,10 +143,10 @@ engineTests getClient =
           { imageCreateParamsFromImage = Just "docker-engine-test/no-such-image"
           , imageCreateParamsTag = Just "latest"
           }
-          (readJsonLines . responseBody)
+          (readJsonLines . streamRead)
         case r of
           -- The daemon may refuse before streaming, or stream the error.
-          Left (DockerError _ _) -> pure ()
+          Left (DockerStatusError _ _ _) -> pure ()
           Left e -> assertFailure ("another error: " ++ show e)
           Right messages -> assertBool "an error in the stream" (not (null (mapMaybe progressError (messages :: [JSON.Value]))))
     ]

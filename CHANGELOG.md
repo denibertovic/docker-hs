@@ -19,6 +19,24 @@ First release as `docker-engine`, forked from `docker` 0.7.0.1.
 - A record built from another by `allOf` shares its nested types: `HostConfig`
   and `ContainerUpdateRequest` use `ResourcesUlimitsItem` and
   `ResourcesBlkioWeightDeviceItem` instead of copies of their own.
+- `Client` is abstract, built only by `unixClient`, `httpClient`,
+  `clientWithManager` and `clientFromEnv`, which parse its URL once and
+  throw a `DockerConfigError` for one that is not; `withApiVersion` changes
+  the version it asks for.
+- Streamed answers are a `StreamResponse` and uploads a `Body`, not
+  http-client's types, and the unix socket connects through http-client's
+  public API only.
+- `DockerError` names the request of each failure, has a readable
+  `displayException`, and no partial fields (`DockerStatusError` replaces
+  the `DockerError` constructor; `dockerErrorStatus` gives its status).
+  `DockerConnectionError` holds the cause as a `SomeException`, and covers
+  only the library's own sending and reading: an exception that a streaming
+  callback throws passes through unchanged.
+- Enums compare by their text, so a known value built with `...Other`
+  equals its constructor; `...ToText` and `...FromText` convert them.
+- The generated records have strict fields.
+- `CPP` is on only in the modules that use it.
+- Builds with GHC 9.6, 9.8 and 9.10, each tested in CI.
 - The package is licensed `BSD-3-Clause AND Apache-2.0`, for the spec's
   documentation in the generated modules; Moby's `NOTICE` is included.
 

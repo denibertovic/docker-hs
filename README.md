@@ -4,7 +4,7 @@ A Haskell client for the Docker Engine API, over the unix socket or TCP.
 
 This is a maintained fork of [docker-hs](https://github.com/denibertovic/docker-hs)
 (the `docker` package on Hackage), which has had no release since 2022. It
-builds with current GHC (9.10) and talks to current Docker (29), which no
+builds with current GHC (9.6 to 9.10) and talks to current Docker (29), which no
 longer accepts the API versions the original package spoke. The aim is to hand
 these changes back as the `docker` package once its maintenance can be taken
 over.
@@ -21,7 +21,7 @@ minimum API version, which is 1.44 by default.
 generated from Docker's Swagger definition in [`spec/`](spec):
 
 ```haskell
-import Docker.Engine
+import Docker.Engine -- or qualified, as D: the names are many
 
 main :: IO ()
 main = do
@@ -36,7 +36,7 @@ main = do
   containerStart client cid mkContainerStartParams
   _ <- containerWait client cid mkContainerWaitParams
   output <- containerLogs client cid mkContainerLogsParams {containerLogsParamsStdout = Just True}
-    (readFrames . responseBody)
+    (readFrames . streamRead)
   print output -- [(Stdout,"hello\n")]
   containerDelete client cid mkContainerDeleteParams
 ```
@@ -48,16 +48,20 @@ main = do
   not require is a `Maybe`, and `mk...` gives a record with only its required
   fields set, to fill in with record update syntax.
 - A string enum has an `...Other Text` constructor for values a newer daemon
-  sends.
-- Every failure is a `DockerError`: an answer outside 2xx (and 304) with the
-  daemon's message, an answer that does not decode, a connection that fails,
-  or a client set up wrongly (`clientFromEnv` refuses `DOCKER_TLS_VERIFY`
-  rather than connect without TLS). A list the daemon answers as `null` is
-  empty.
+  sends, and `...ToText` and `...FromText` conversions. `==` compares the
+  values' text, so `RestartPolicyNameOther "always" == RestartPolicyNameAlways`.
+- Every failure is a `DockerError` that names its request: an answer
+  outside 2xx (and 304) with the daemon's message (`DockerStatusError`), an
+  answer that does not decode, a connection that fails, or a client set up
+  wrongly (a URL that does not parse; `clientFromEnv` refuses
+  `DOCKER_TLS_VERIFY` rather than connect without TLS). An exception that a
+  streaming callback throws itself passes through unchanged. A list the
+  daemon answers as `null` is empty.
 - An operation whose answer is in its headers returns them
   (`containerArchiveInfo`; `systemPing` returns its body and headers).
 - An operation that streams its answer (logs, attach, pull, build, events,
-  stats) hands it to a callback; `Docker.Engine.Stream` reads multiplexed
+  stats) hands it to a callback as a `StreamResponse`, whose `streamRead`
+  gives the next chunk; `Docker.Engine.Stream` reads multiplexed
   output (`readFrames`, for a container without a TTY; use `readAll` for one
   with) and JSON progress lines (`readJsonLines`). A pull or build that fails
   still answers 200: look for `progressError` in its messages.
@@ -65,6 +69,9 @@ main = do
   (`Map Text [Text]`), a build's `buildargs`, `labels` and `cachefrom`, and
   registry credentials (`X-Registry-Auth` is an `AuthConfig`, sent as
   base64 JSON).
+- A body of bytes, as a build context, is a `Body`: `bodyBytes`, `bodyFile`,
+  `bodyStream` or `bodyChunked`. No http-client type is part of the API but
+  the `Manager` that `clientWithManager` takes, for TLS.
 - `containerAttach` and `execStart` only read the container's output; its
   input cannot be written.
 

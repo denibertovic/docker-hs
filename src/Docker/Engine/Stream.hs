@@ -1,6 +1,9 @@
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Reading the bodies of the operations that stream them.
+-- | Reading the bodies of the operations that stream them. Each reader
+-- here takes the action that gives the next chunk, as
+-- 'Docker.Engine.Client.streamRead' of the answer, and an empty one at
+-- its end: @readFrames (streamRead resp)@.
 --
 -- A container without a TTY multiplexes its output: 'frames' splits it
 -- into what it wrote to stdout and to stderr. Pulling, pushing, building
@@ -32,9 +35,8 @@ import qualified Data.ByteString       as B
 import qualified Data.ByteString.Char8 as BC
 import           Data.IORef            (newIORef, readIORef, writeIORef)
 import           Data.Text             (Text)
-import           Network.HTTP.Client   (BodyReader, brConsume, brRead)
 
-import           Docker.Engine.Client  (DockerError (..))
+import           Docker.Engine.Core    (DockerError (..))
 
 -- | Where a frame of multiplexed output was written. 'Systemerr' carries
 -- the daemon's own error, as of a failed exec.
@@ -48,7 +50,7 @@ data StdStream = Stdin | Stdout | Stderr | Systemerr
 -- Only a container without a TTY multiplexes its output: read that of one
 -- with @Tty@ set with 'readAll'. A header that is not a frame's, or a
 -- stream that ends inside a frame, throws a 'DockerDecodeError'.
-frames :: BodyReader -> IO (IO (Maybe (StdStream, ByteString)))
+frames :: IO ByteString -> IO (IO (Maybe (StdStream, ByteString)))
 frames body = do
   buffer <- newIORef B.empty
   let -- Read until n bytes are buffered, concatenating once.
@@ -60,7 +62,7 @@ frames body = do
             let go acc len
                   | len >= n = pure (True, acc)
                   | otherwise = do
-                      chunk <- brRead body
+                      chunk <- body
                       if B.null chunk then pure (False, acc) else go (chunk : acc) (len + B.length chunk)
             (ok, chunks) <- go [] (B.length have)
             writeIORef buffer (B.concat (have : reverse chunks))
@@ -99,12 +101,12 @@ frames body = do
           _ -> Nothing
 
 -- | Every frame of multiplexed output, in order.
-readFrames :: BodyReader -> IO [(StdStream, ByteString)]
+readFrames :: IO ByteString -> IO [(StdStream, ByteString)]
 readFrames body = frames body >>= collect
 
 -- | A reader of a body with one JSON value per line, Nothing at the end.
 -- Blank lines are skipped, and a line may end with CRLF.
-jsonLines :: JSON.FromJSON a => BodyReader -> IO (IO (Maybe a))
+jsonLines :: JSON.FromJSON a => IO ByteString -> IO (IO (Maybe a))
 jsonLines body = do
   buffer <- newIORef B.empty
   let next = do
@@ -117,7 +119,7 @@ jsonLines body = do
           Nothing -> more [have]
       -- Read chunks until one has a newline, concatenating once.
       more acc = do
-        chunk <- brRead body
+        chunk <- body
         if B.null chunk
           then do
             let rest = B.concat (reverse acc)
@@ -133,7 +135,7 @@ jsonLines body = do
     decode line = either (throwIO . DockerDecodeError "a JSON line") pure (JSON.eitherDecodeStrict line)
 
 -- | Every value of a body with one JSON value per line.
-readJsonLines :: JSON.FromJSON a => BodyReader -> IO [a]
+readJsonLines :: JSON.FromJSON a => IO ByteString -> IO [a]
 readJsonLines body = jsonLines body >>= collect
 
 -- | The error a progress message reports, as a failed pull or build does
@@ -145,8 +147,12 @@ progressError (JSON.Object o) = case KM.lookup "error" o of
 progressError _ = Nothing
 
 -- | The whole of a body.
-readAll :: BodyReader -> IO ByteString
-readAll body = B.concat <$> brConsume body
+readAll :: IO ByteString -> IO ByteString
+readAll body = B.concat <$> go []
+  where
+    go acc = do
+      chunk <- body
+      if B.null chunk then pure (reverse acc) else go (chunk : acc)
 
 collect :: IO (Maybe a) -> IO [a]
 collect next = go []

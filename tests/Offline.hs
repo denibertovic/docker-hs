@@ -4,7 +4,7 @@
 -- written, how streams and JSON are read, and the environment.
 module Offline (offlineTests) where
 
-import           Control.Exception      (try)
+import           Control.Exception      (displayException, try)
 import qualified Data.Aeson             as JSON
 import           Data.ByteString        (ByteString)
 import qualified Data.ByteString        as B
@@ -14,9 +14,8 @@ import           Data.Functor.Identity  (runIdentity)
 import           Data.IORef             (atomicModifyIORef', newIORef)
 import qualified Data.Map.Strict        as Map
 import           Data.Text              (Text)
-import           Network.HTTP.Client    (BodyReader, RequestBody (..),
-                                         defaultManagerSettings, newManager,
-                                         path, queryString, requestHeaders)
+import qualified Data.List              as L
+import           Network.HTTP.Client    (path, queryString, requestHeaders)
 import           Test.Tasty
 import           Test.Tasty.HUnit
 
@@ -24,7 +23,7 @@ import           Docker.Engine
 import           Docker.Engine.Internal
 
 -- | A body that arrives in the given chunks.
-chunked :: [ByteString] -> IO BodyReader
+chunked :: [ByteString] -> IO (IO ByteString)
 chunked chunks = do
   ref <- newIORef chunks
   pure $ atomicModifyIORef' ref $ \xs -> case xs of
@@ -82,7 +81,7 @@ offlineTests =
             r <- chunked (everyBytes 3 body) >>= readJsonLines
             r @?= ([JSON.object ["a" JSON..= (n :: Int)] | n <- [1, 2, 3]] :: [JSON.Value])
         , testCase "a line that is not JSON" $
-            failsToDecode (chunked ["{\"a\":1}\nnope\n"] >>= (readJsonLines :: BodyReader -> IO [JSON.Value]))
+            failsToDecode (chunked ["{\"a\":1}\nnope\n"] >>= (readJsonLines :: IO ByteString -> IO [JSON.Value]))
         , testCase "a progress error" $ do
             let messages = [JSON.object ["status" JSON..= ("Pulling" :: String)], JSON.object ["errorDetail" JSON..= JSON.object [], "error" JSON..= ("not found" :: String)]]
             map progressError messages @?= [Nothing, Just "not found"]
@@ -104,6 +103,12 @@ offlineTests =
             JSON.eitherDecode "\"sometimes\"" @?= Right (RestartPolicyNameOther "sometimes")
             JSON.encode (RestartPolicyNameOther "sometimes") @?= "\"sometimes\""
             JSON.encode RestartPolicyNameUnlessStopped @?= "\"unless-stopped\""
+        , testCase "an enum value built as Other equals the listed one" $ do
+            RestartPolicyNameOther "always" @?= RestartPolicyNameAlways
+            restartPolicyNameFromText "always" @?= RestartPolicyNameAlways
+            assertBool "Other keeps what it is not" (RestartPolicyNameOther "sometimes" /= RestartPolicyNameAlways)
+            restartPolicyNameToText (RestartPolicyNameOther "x") @?= "x"
+            JSON.decode (JSON.encode (RestartPolicyNameOther "always")) @?= Just RestartPolicyNameAlways
         , testCase "an absent optional field is left out" $
             JSON.encode (mkRestartPolicy {restartPolicyMaximumRetryCount = Just 3}) @?= "{\"MaximumRetryCount\":3}"
         ]
@@ -124,18 +129,50 @@ offlineTests =
             (B64URL.decode value >>= JSON.eitherDecodeStrict) @?= Right auth
         , testCase "a path segment with a slash is escaped" $ do
             client <- localClient
-            req <- buildRequest client (Req "GET" ["images", "docker-hs/test:latest", "json"] [] [] Nothing)
+            let req = buildRequest client (Req "GET" ["images", "docker-hs/test:latest", "json"] [] [] Nothing)
             path req @?= "/v1.44/images/docker-hs%2Ftest:latest/json"
         , testCase "the query is escaped" $ do
             client <- localClient
-            req <- buildRequest client (Req "GET" ["images", "json"] (jsonQueryParam "filters" (Map.fromList [("reference", ["a/b c+d"])] :: Map.Map Text [Text])) [] Nothing)
+            let req = buildRequest client (Req "GET" ["images", "json"] (jsonQueryParam "filters" (Map.fromList [("reference", ["a/b c+d"])] :: Map.Map Text [Text])) [] Nothing)
             queryString req @?= "?filters=%7B%22reference%22%3A%5B%22a%2Fb%20c%2Bd%22%5D%7D"
         , testCase "a body's content type, or the one a header gives" $ do
             client <- localClient
-            json <- buildRequest client (Req "POST" ["containers", "create"] [] [] (Just (jsonBody mkRestartPolicy)))
+            let json = buildRequest client (Req "POST" ["containers", "create"] [] [] (Just (jsonBody mkRestartPolicy)))
             lookup "Content-Type" (requestHeaders json) @?= Just "application/json"
-            tar <- buildRequest client (Req "POST" ["build"] [] [("Content-type", "application/tar")] (Just (rawBody (RequestBodyBS ""))))
+            let tar = buildRequest client (Req "POST" ["build"] [] [("Content-type", "application/tar")] (Just (rawBody (bodyBytes ""))))
             [v | (k, v) <- requestHeaders tar, k == "Content-Type"] @?= ["application/tar"]
+        ]
+    , testGroup
+        "errors"
+        [ testCase "a URL that is not one is a config error" $ do
+            mapM_
+              ( \u -> do
+                  r <- try (httpClient u)
+                  case r of
+                    Left (DockerConfigError _) -> pure ()
+                    Left e -> assertFailure (u <> ": another error: " <> show e)
+                    Right c -> assertFailure (u <> ": made " <> show c)
+              )
+              ["not a url", "http://localhost:2375/v1.44", "http://localhost:2375?x=1"]
+        , testCase "a URL with a trailing slash is one" $ do
+            c <- httpClient "http://localhost:2375/"
+            clientBaseUrl c @?= "http://localhost:2375"
+        , testCase "a missing socket is a connection error naming the request" $ do
+            c <- unixClient "/nonexistent/docker-engine.sock"
+            r <- try (systemPing c)
+            case r of
+              Left e@(DockerConnectionError name _) -> do
+                name @?= "GET /v1.44/_ping"
+                assertBool (displayException e) ("GET /v1.44/_ping: " `L.isPrefixOf` displayException e)
+              Left e -> assertFailure ("another error: " <> show e)
+              Right _ -> assertFailure "pinged a socket that does not exist"
+        , testCase "the status of an error" $ do
+            dockerErrorStatus (DockerStatusError "GET /x" 404 "no") @?= Just 404
+            dockerErrorStatus (DockerConfigError "no") @?= Nothing
+        , testCase "another API version" $ do
+            c <- withApiVersion "v1.45" <$> localClient
+            clientApiVersion c @?= "v1.45"
+            path (buildRequest c (Req "GET" ["_ping"] [] [] Nothing)) @?= "/v1.45/_ping"
         ]
     , testGroup
         "the environment"
@@ -152,8 +189,6 @@ offlineTests =
         ]
     ]
   where
-    localClient = do
-      mgr <- newManager defaultManagerSettings
-      pure (clientWithManager mgr "http://localhost:2375")
+    localClient = httpClient "http://localhost:2375"
     env vars = runIdentity (endpointFromEnv (\k -> pure (lookup k vars)))
     isLeft = either (const True) (const False)
